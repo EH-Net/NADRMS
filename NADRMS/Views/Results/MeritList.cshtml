@@ -1,0 +1,142 @@
+﻿@model IEnumerable<NADRMS.Models.ExamResult>
+
+@{
+    ViewData["Title"] = "Section-wise Merit List";
+}
+
+<style>
+    /* প্রিন্ট করার সময় অপ্রয়োজনীয় জিনিস হাইড করার জন্য */
+    @@media print {
+        .no-print {
+            display: none !important;
+        }
+        body {
+            background-color: white !important;
+        }
+        .print-container {
+            box-shadow: none !important;
+            border: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+        table {
+            page-break-inside: auto;
+        }
+        tr {
+            page-break-inside: avoid;
+            page-break-after: auto;
+        }
+        /* মাদ্রাসার নাম যাতে ভেঙে না যায় */
+        h1 {
+            white-space: nowrap !important;
+            font-size: 24px !important; /* প্রিন্টে ফন্ট সাইজ ফিক্স করা */
+        }
+        /* হেডারের লোগো যাতে ঠিকমতো বসে */
+        .flex.items-center.justify-center {
+            display: flex !important;
+            flex-direction: row !important;
+        }
+    }
+</style>
+
+<div class="max-w-5xl mx-auto mt-8 print-container bg-white p-8 shadow-lg border border-gray-300 print:border-none print:shadow-none">
+    
+       <!-- Header with Logo -->
+    <div class="flex flex-col items-center justify-center mb-6 pb-4 border-b-2 border-black text-center">
+        <!-- Logo -->
+        <div class="mb-3">
+            <img src="~/images/logo.png" alt="Madrasa Logo" class="h-20 w-20 object-contain mx-auto" />
+        </div>
+        
+        <!-- Text Info -->
+        <div>
+            <h1 class="text-2xl md:text-3xl font-bold text-gray-900 uppercase leading-tight whitespace-nowrap">Norshingpur Adarsha Dakhil Madrasah</h1>
+            <h2 class="text-xl font-semibold text-gray-800 mt-1">Section-wise Merit List</h2>
+            
+            <!-- Exam, Class, Section, Session -->
+            <div class="flex flex-wrap justify-center gap-2 md:gap-4 mt-2 text-gray-700 font-medium text-sm">
+                <span>Exam: @ViewBag.ExamName</span>
+                <span>|</span>
+                <span>Class: @ViewBag.ClassName</span>
+                <span>|</span>
+                <span>Section: @ViewBag.SectionName</span>
+                <span>|</span>
+                <span>Session: @ViewBag.Session</span>
+            </div>
+
+            <!-- নতুন: Total Passed & Failed -->
+            <div class="flex flex-wrap justify-center gap-2 md:gap-4 mt-1 text-gray-700 font-medium text-sm">
+                <span class="text-green-700 font-bold">Total PASSED: @ViewBag.TotalPassed</span>
+                <span>|</span>
+                <span class="text-red-700 font-bold">Total FAILED: @ViewBag.TotalFailed</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="mb-4 flex justify-end space-x-3 no-print">
+        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+            Print / Save as PDF
+        </button>
+        <a asp-action="Index" asp-route-examId="@Context.Request.Query["examId"]" asp-route-classId="@Context.Request.Query["classId"]" asp-route-sectionId="@Context.Request.Query["sectionId"]" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+            Back to Result Sheet
+        </a>
+    </div>
+
+    <!-- Merit List Table -->
+    <table class="w-full border-collapse border border-black text-sm">
+        <thead>
+            <tr class="bg-gray-200 text-gray-900">
+                <th class="border border-black px-3 py-2 text-center w-10">Merit</th>
+                <th class="border border-black px-3 py-2 text-left w-10">Roll</th>
+                <th class="border border-black px-3 py-2 text-left w-auto">Student Name</th>
+                <th class="border border-black px-3 py-2 text-center w-auto">Total Marks</th>
+                <th class="border border-black px-3 py-2 text-center w-15">GPA</th>
+                <th class="border border-black px-3 py-2 text-center w-15">Grade</th>
+                <th class="border border-black px-3 py-2 text-center w-23">Result</th>
+            </tr>
+        </thead>
+        <tbody>
+            @{
+                int sl = 1;
+            }
+            @foreach (var item in Model)
+            {
+                <tr>
+                    <td class="border border-black px-3 py-1 text-center font-bold">
+                        @(item.MeritPosition > 0 ? item.MeritPosition.ToString() : "-")
+                    </td>
+                    <td class="border border-black px-3 py-1 text-left font-medium">@item.Student?.Roll</td>
+                    <td class="border border-black px-3 py-1 text-left">@item.Student?.Name</td>
+                    <td class="border border-black px-3 py-1 text-center font-semibold">@item.TotalMarks</td>
+                    <td class="border border-black px-3 py-1 text-center font-bold @(item.IsPassed ? "" : "text-red-600")">@item.GPA.ToString("0.00")</td>
+                    <td class="border border-black px-3 py-1 text-center font-bold @(item.FinalGrade == "F" ? "text-red-600" : "")">@item.FinalGrade</td>
+                    <td class="border border-black px-3 py-1 text-center font-bold @(item.IsPassed ? "text-green-700" : "text-red-700")">
+                        @if (item.IsPassed)
+                        {
+                            <span>PASSED</span>
+                        }
+                        else
+                        {
+                            // সরাসরি ExamResultDetails থেকে ফেল করা বিষয়ের সংখ্যা বের করা
+                            int failCount = item.ExamResultDetails != null ? item.ExamResultDetails.Count(d => !d.IsPassed) : 0;
+                            <span>FAILED [@failCount]</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <!-- Footer Signature Area -->
+    <div class="flex justify-between items-end mt-16 pt-8 text-sm">
+        <div class="text-center">
+            <div class="border-t border-black w-48 pt-1">Class Teacher</div>
+        </div>
+        <div class="text-center">
+            <div class="w-48 pt-1"> MD. SADIKUR RAHMAN </div>
+            <div class="border-t border-black w-48 pt-1">Superintendent</div>
+        </div>
+    </div>
+
+</div>

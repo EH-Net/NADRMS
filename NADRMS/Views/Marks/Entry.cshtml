@@ -1,0 +1,216 @@
+﻿@model NADRMS.Models.MarkEntryPageViewModel
+
+@{
+    ViewData["Title"] = "Mark Entry";
+}
+
+<div class="max-w-7xl mx-auto mt-8 px-4">
+    <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Mark Entry System</h2>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+            @TempData["Error"]
+        </div>
+    }
+
+    <!-- Search Filter Form -->
+    <div class="bg-gray-50 p-4 rounded-lg shadow-sm border mb-6">
+        <form asp-action="Entry" method="get" class="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+            <div>
+                <label asp-for="Search.ExamId" class="block text-sm font-semibold text-gray-700 mb-1">Exam</label>
+                <select asp-for="Search.ExamId" asp-items="Model.Search.ExamList" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                    <option value="">-- Select Exam --</option>
+                </select>
+            </div>
+            <div>
+                <label asp-for="Search.ClassId" class="block text-sm font-semibold text-gray-700 mb-1">Class</label>
+                <select asp-for="Search.ClassId" asp-items="Model.Search.ClassList" id="SearchClassId" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                    <option value="">-- Select Class --</option>
+                </select>
+            </div>
+            <div>
+                <label asp-for="Search.SectionId" class="block text-sm font-semibold text-gray-700 mb-1">Section</label>
+                <select asp-for="Search.SectionId" asp-items="Model.Search.SectionList" id="SearchSectionId" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                    <option value="">-- Select Section --</option>
+                </select>
+            </div>
+            <div>
+                <label asp-for="Search.SubjectId" class="block text-sm font-semibold text-gray-700 mb-1">Subject</label>
+                <select asp-for="Search.SubjectId" asp-items="Model.Search.SubjectList" id="SearchSubjectId" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                    <option value="">-- Select Subject --</option>
+                </select>
+            </div>
+            <div class="flex space-x-2">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow transition w-full">
+                    Search
+                </button>
+                <a asp-action="Entry" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-2 px-4 rounded shadow transition text-center w-full">
+                    Reset
+                </a>
+            </div>
+        </form>
+    </div>
+
+    <!-- Mark Entry Table -->
+    @if (Model.SelectedSubject != null && Model.Students.Any())
+    {
+        <div class="bg-white shadow-md rounded-lg overflow-hidden border">
+            <div class="bg-blue-600 text-white px-4 py-3 flex justify-between items-center">
+                <h3 class="font-bold text-lg">@Model.SelectedSubject.SubjectName</h3>
+                <div class="text-sm">
+                    @if (Model.SelectedSubject.WrittenOnly)
+                    {
+                        <span>Written: @Model.SelectedSubject.WrittenFullMark</span>
+                    }
+                    else
+                    {
+
+                        <span>CQ: @Model.SelectedSubject.CQFullMark | MCQ: @Model.SelectedSubject.MCQFullMark</span>
+                    }
+                    @if (Model.SelectedSubject.IsPractical)
+                    {
+                        <span> | Practical: @Model.SelectedSubject.PracticalFullMark</span>
+                    }
+                </div>
+            </div>
+            
+            <form asp-action="Save" method="post">
+                <input type="hidden" asp-for="ExamId" />
+                <input type="hidden" asp-for="ClassId" />
+                <input type="hidden" asp-for="SectionId" />
+                <input type="hidden" asp-for="SubjectId" />
+
+                <div class="overflow-x-auto">
+                    <table class="min-w-full leading-normal">
+                        <thead>
+                            <tr class="bg-gray-100 text-gray-600 uppercase text-sm leading-normal border-b">
+                                <th class="py-3 px-4 text-left w-16">Roll</th>
+                                <th class="py-3 px-4 text-left">Student Name</th>
+                                
+                                @if (Model.SelectedSubject.WrittenOnly)
+                                {
+                                    <th class="py-3 px-4 text-center w-32">Written (@Model.SelectedSubject.WrittenFullMark)</th>
+                                }
+                                else
+                                {
+                                    <th class="py-3 px-4 text-center w-32">CQ (@Model.SelectedSubject.CQFullMark)</th>
+                                    <th class="py-3 px-4 text-center w-32">MCQ (@Model.SelectedSubject.MCQFullMark)</th>
+                                }
+                                
+                                @if (Model.SelectedSubject.IsPractical)
+                                {
+                                    <th class="py-3 px-4 text-center w-32">Practical (@Model.SelectedSubject.PracticalFullMark)</th>
+                                }
+                                <th class="py-3 px-4 text-center w-24">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-gray-700 text-sm font-light">
+                            @for (int i = 0; i < Model.Students.Count; i++)
+                            {
+                                <tr class="border-b border-gray-200 hover:bg-gray-50">
+                                    <td class="py-2 px-4 text-left font-medium">
+                                        @Model.Students[i].Roll
+                                        <input type="hidden" asp-for="Students[i].StudentId" />
+                                        <input type="hidden" asp-for="Students[i].MarkId" />
+                                        <input type="hidden" asp-for="Students[i].Roll" />
+                                        <input type="hidden" asp-for="Students[i].StudentName" />
+                                    </td>
+                                    <td class="py-2 px-4 text-left">@Model.Students[i].StudentName</td>
+                                    
+                                    @if (Model.SelectedSubject.WrittenOnly)
+                                    {
+                                        <td class="py-2 px-4 text-center">
+                                            <input asp-for="Students[i].WrittenMark" type="number" step="0.01" min="0" max="@Model.SelectedSubject.WrittenFullMark" class="mark-input w-20 text-center border rounded px-2 py-1 focus:outline-none focus:border-blue-500" />
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td class="py-2 px-4 text-center">
+                                            <input asp-for="Students[i].CQMark" type="number" step="0.01" min="0" max="@Model.SelectedSubject.CQFullMark" class="mark-input w-20 text-center border rounded px-2 py-1 focus:outline-none focus:border-blue-500" />
+                                        </td>
+                                        <td class="py-2 px-4 text-center">
+                                            <input asp-for="Students[i].MCQMark" type="number" step="0.01" min="0" max="@Model.SelectedSubject.MCQFullMark" class="mark-input w-20 text-center border rounded px-2 py-1 focus:outline-none focus:border-blue-500" />
+                                        </td>
+                                    }
+                                    
+                                    @if (Model.SelectedSubject.IsPractical)
+                                    {
+                                        <td class="py-2 px-4 text-center">
+                                            <input asp-for="Students[i].PracticalMark" type="number" step="0.01" min="0" max="@Model.SelectedSubject.PracticalFullMark" class="mark-input w-20 text-center border rounded px-2 py-1 focus:outline-none focus:border-blue-500" />
+                                        </td>
+                                    }
+                                    
+                                    <td class="py-2 px-4 text-center font-bold text-blue-600">
+                                        <span class="total-display">@Model.Students[i].TotalMarks</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="p-4 bg-gray-50 border-t text-right">
+                    <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                        Save All Marks
+                    </button>
+                </div>
+            </form>
+        </div>
+    }
+    else if (Model.ExamId > 0)
+    {
+        <div class="bg-yellow-50 border border-yellow-200 text-yellow-700 px-4 py-3 rounded">
+            No students found for the selected Class and Section.
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            // ক্লাস চেঞ্জ হলে সেকশন এবং সাবজেক্ট আপডেট করা
+            $("#SearchClassId").change(function () {
+                var classId = $(this).val();
+                $("#SearchSectionId").empty().append('<option value="">-- Select Section --</option>');
+                $("#SearchSubjectId").empty().append('<option value="">-- Select Subject --</option>');
+
+                if (classId) {
+                    $.ajax({
+                        url: '@Url.Action("GetSectionsAndSubjects", "Marks")',
+                        type: 'GET',
+                        data: { classId: classId },
+                        success: function (data) {
+                            $.each(data.sections, function (i, item) {
+                                $("#SearchSectionId").append('<option value="' + item.id + '">' + item.name + '</option>');
+                            });
+                            $.each(data.subjects, function (i, item) {
+                                $("#SearchSubjectId").append('<option value="' + item.id + '">' + item.name + '</option>');
+                            });
+                        }
+                    });
+                }
+            });
+
+            // রিয়েল-টাইম টোটাল ক্যালকুলেশন
+            $(".mark-input").on('input', function () {
+                var row = $(this).closest('tr');
+                var total = 0;
+                
+                row.find(".mark-input").each(function () {
+                    var val = parseFloat($(this).val());
+                    if (!isNaN(val)) {
+                        total += val;
+                    }
+                });
+                
+                row.find(".total-display").text(total.toFixed(2));
+            });
+        });
+    </script>
+}

@@ -1,0 +1,164 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - NAD-RMS</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        @@media print {
+            header, nav, footer, .no-print {
+                display: none !important;
+            }
+
+            body {
+                background-color: white !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 flex flex-col min-h-screen font-sans antialiased">
+    
+    <!-- ========================================== -->
+    <!-- ১. টপ হেডার (ব্যাংকিং স্টাইল) -->
+    <!-- ========================================== -->
+    <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                
+                <div class="flex items-center space-x-3">
+                    <div class="bg-white p-1 rounded-full shadow-sm">
+                        <img src="~/images/logo.png" alt="Logo" class="h-10 w-10 object-contain rounded-full" />
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-bold text-slate-800 leading-tight">Norshingpur Adarsha Dakhil Madrasah</h1>
+                        <p class="text-xs text-slate-500 font-medium">Result Management System</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    @if (User.Identity.IsAuthenticated)
+                    {
+                        <div class="hidden md:flex flex-col text-right">
+                            <span class="text-sm font-semibold text-slate-700">@User.Identity.Name</span>
+                            <span class="text-xs text-slate-500">@(User.IsInRole("SuperAdmin") ? "Super Admin" : "User")</span>
+                        </div>
+                        <div class="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold border border-blue-200">
+                            @User.Identity.Name.Substring(0, 1).ToUpper()
+                        </div>
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="inline ml-2">
+                            <button type="submit" class="text-slate-500 hover:text-red-600 transition" title="Logout">
+                                <i data-lucide="log-out" class="h-5 w-5"></i>
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- ২. নেভিগেশন মেনু বার -->
+    <!-- ========================================== -->
+    <nav class="bg-slate-800 text-slate-300 shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex space-x-1 h-12 items-center">
+                
+                <a asp-controller="Home" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                    <i data-lucide="layout-dashboard" class="h-4 w-4"></i> <span>Dashboard</span>
+                </a>
+                
+                <a asp-controller="Students" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                    <i data-lucide="users" class="h-4 w-4"></i> <span>Students</span>
+                </a>
+                
+                <a asp-controller="Subjects" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                    <i data-lucide="book" class="h-4 w-4"></i> <span>Subjects</span>
+                </a>
+                
+                <a asp-controller="Exams" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                    <i data-lucide="clipboard-list" class="h-4 w-4"></i> <span>Exams</span>
+                </a>
+
+                <!-- Academic Dropdown -->
+                <div class="relative" id="academic-dropdown-container">
+                    <button id="academic-dropdown-btn" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2 focus:outline-none">
+                        <i data-lucide="graduation-cap" class="h-4 w-4"></i> <span>Academic</span>
+                        <i data-lucide="chevron-down" class="h-3 w-3 ml-1"></i>
+                    </button>
+                    <!-- Dropdown Menu -->
+                    <div id="academic-dropdown-menu" class="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 hidden border border-slate-100">
+                        <a asp-controller="Marks" asp-action="Entry" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 font-medium">Mark Entry</a>
+                        <a asp-controller="Results" asp-action="Generate" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 font-medium">Generate Results</a>
+                    </div>
+                </div>
+
+                <a asp-controller="Results" asp-action="PublicSearch" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                    <i data-lucide="search" class="h-4 w-4"></i> <span>Check Result</span>
+                </a>
+
+                @if (User.IsInRole("SuperAdmin"))
+                {
+                    <a asp-controller="Users" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                        <i data-lucide="shield-check" class="h-4 w-4"></i> <span>Users</span>
+                    </a>
+                    <a asp-controller="ActivityLog" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                        <i data-lucide="history" class="h-4 w-4"></i> <span>Activity Log</span>
+                    </a>
+                }
+            </div>
+        </div>
+    </nav>
+
+    <!-- ========================================== -->
+    <!-- ৩. মূল কন্টেন্ট এরিয়া -->
+    <!-- ========================================== -->
+    <main role="main" class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        @RenderBody()
+    </main>
+
+    <!-- ========================================== -->
+    <!-- ৪. ফুটার -->
+    <!-- ========================================== -->
+    <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center text-sm text-slate-500">
+            <p>&copy; @DateTime.Now.Year - Norsingpur Adarsha Dakhil Madrasa. All rights reserved.</p>
+            <p class="mt-2 md:mt-0">Developed by <span class="font-semibold text-slate-700">Md Ezazul Haque</span></p>
+        </div>
+    </footer>
+
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    
+    <!-- Initialize Icons & Dropdown Logic -->
+    <script>
+        lucide.createIcons();
+
+        // Academic Dropdown Toggle Logic
+        const academicBtn = document.getElementById('academic-dropdown-btn');
+        const academicMenu = document.getElementById('academic-dropdown-menu');
+        const academicContainer = document.getElementById('academic-dropdown-container');
+
+        if (academicBtn && academicMenu) {
+            academicBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                academicMenu.classList.toggle('hidden');
+            });
+
+            document.addEventListener('click', function(e) {
+                if (!academicContainer.contains(e.target)) {
+                    academicMenu.classList.add('hidden');
+                }
+            });
+        }
+    </script>
+    
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

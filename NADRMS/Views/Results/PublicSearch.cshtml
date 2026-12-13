@@ -1,0 +1,434 @@
+﻿@model NADRMS.Models.ResultSearchViewModel
+
+@{
+    ViewData["Title"] = "Check Result";
+}
+
+<div class="page">
+
+    <!-- MODERN HEADER -->
+    <header class="modern-header">
+        <div class="header-logo-area">
+            <div class="logo-circle">
+                <img src="~/images/logo.png" alt="Madrasa Logo" />
+            </div>
+        </div>
+        
+        <div class="header-text-area">
+            <h1 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 uppercase tracking-tight whitespace-nowrap mb-6">Norshingpur Adarsha Dakhil Madrasah</h1>
+            <div class="madrasa-subtitle">
+                <span class="badge">Result Portal</span>
+                <span class="year">Dakhil Result @DateTime.Now.Year</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- RESULT FORM -->
+    <main class="content">
+        <div asp-validation-summary="ModelOnly" class="bg-red-100 text-red-700 p-3 rounded mb-4 text-sm font-semibold"></div>
+
+        <form asp-action="PublicSearch" method="post">
+           
+            <!-- Exam -->
+            <div class="form-row">
+                <label asp-for="ExamId" class="form-label"></label>
+                <span class="colon">:</span>
+                <div class="form-input-container">
+                    <select asp-for="ExamId" asp-items="Model.ExamList" class="form-input">
+                        <option value="">-- Select Exam --</option>
+                    </select>
+                    <span asp-validation-for="ExamId" class="text-red-500 text-xs"></span>
+                </div>
+            </div>
+           
+            <!-- Session -->
+            <div class="form-row">
+                <label asp-for="Session" class="form-label"></label>
+                <span class="colon">:</span>
+                <div class="form-input-container">
+                    <select asp-for="Session" asp-items="Model.SessionList" class="form-input">
+                        <option value="">-- Select Session --</option>
+                    </select>
+                    <span asp-validation-for="Session" class="text-red-500 text-xs"></span>
+                </div>
+            </div>
+           
+            <!-- Class -->
+            <div class="form-row">
+                <label asp-for="ClassId" class="form-label"></label>
+                <span class="colon">:</span>
+                <div class="form-input-container">
+                    <select asp-for="ClassId" asp-items="Model.ClassList" id="SearchClassId" class="form-input">
+                        <option value="">-- Select Class --</option>
+                    </select>
+                    <span asp-validation-for="ClassId" class="text-red-500 text-xs"></span>
+                </div>
+            </div>
+           
+            <!-- Section -->
+            <div class="form-row">
+                <label asp-for="SectionId" class="form-label"></label>
+                <span class="colon">:</span>
+                <div class="form-input-container">
+                    <select asp-for="SectionId" asp-items="Model.SectionList" id="SearchSectionId" class="form-input">
+                        <option value="">-- Select Section --</option>
+                    </select>
+                    <span asp-validation-for="SectionId" class="text-red-500 text-xs"></span>
+                </div>
+            </div>
+           
+            <!-- Roll -->
+            <div class="form-row">
+                <label asp-for="Roll" class="form-label"></label>
+                <span class="colon">:</span>
+                <div class="form-input-container">
+                    <input asp-for="Roll" class="form-input" placeholder="Enter Roll Number" />
+                    <span asp-validation-for="Roll" class="text-red-500 text-xs"></span>
+                </div>
+            </div>
+
+            <!-- Submit Button -->
+            <div class="actions">
+                <button type="reset" class="btn-secondary">
+                    Reset
+                </button>
+                <button type="submit" class="btn-primary">
+                    Search Result
+                </button>
+            </div>
+
+        </form>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div>
+            &copy; @DateTime.Now.Year - NADM-RMS (Md Ezazul Haque, 01611609017)
+            All rights reserved.
+        </div>
+
+        <div class="powered">
+            <span>Powered by</span>
+            <div class="tele-logo">
+                <img src="~/images/logo.png" alt="Madrasa Logo" class="h-8 w-8 object-contain mx-auto" />
+            </div>
+        </div>
+    </footer>
+</div>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        background: #eee;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        color: #111;
+    }
+
+    .page {
+        width: min(820px, calc(100% - 24px));
+        margin: 30px auto;
+        background: white;
+        min-height: 675px;
+        padding: 0 0 10px 0;
+        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    /* =========================================
+           MODERN HEADER DESIGN
+           ========================================= */
+    .modern-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 25px;
+        padding: 30px 20px;
+        background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+        border-bottom: 4px solid #16a34a;
+        position: relative;
+        overflow: hidden;
+    }
+
+        .modern-header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background-image: radial-gradient(circle, rgba(22, 163, 74, 0.08) 2px, transparent 2px);
+            background-size: 20px 20px;
+            pointer-events: none;
+        }
+
+    .header-logo-area {
+        z-index: 1;
+    }
+
+        .logo-circle {
+        width: 90px;
+        height: 90px; 
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);      
+        padding: 5px;
+    }
+
+    .logo-circle img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        
+    }
+
+    .header-text-area {
+        text-align: center;
+        z-index: 1;
+    }
+
+    .madrasa-title {
+        font-size: 28px;
+        font-weight: 800;
+        color: #065f46;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin: 0 0 8px 0;
+        text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .madrasa-subtitle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        font-size: 16px;
+    }
+
+    .badge {
+        background: #16a34a;
+        color: white;
+        padding: 4px 14px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 14px;
+        box-shadow: 0 2px 4px rgba(22, 163, 74, 0.3);
+    }
+
+    .year {
+        color: #047857;
+        font-weight: 600;
+        font-size: 16px;
+    }
+
+    /* =========================================
+           RESULT FORM DESIGN
+           ========================================= */
+    .content {
+        width: min(600px, 90%);
+        min-height: 356px;
+        margin: 40px auto;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 40px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        background: #ffffff;
+    }
+
+    .form-row {
+        display: grid;
+        grid-template-columns: 140px 20px minmax(0, 1fr);
+        align-items: start;
+        gap: 5px;
+        margin-bottom: 15px;
+    }
+
+    .form-label {
+        font-weight: 600;
+        font-size: 15px;
+        text-align: right;
+        color: #374151;
+        padding-top: 8px;
+    }
+
+    .colon {
+        font-weight: bold;
+        text-align: center;
+        padding-top: 8px;
+        color: #6b7280;
+    }
+
+    .form-input-container {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .form-input {
+        width: 100%;
+        height: 38px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #f9fafb;
+        padding: 5px 12px;
+        font-size: 15px;
+        transition: all 0.2s;
+    }
+
+        .form-input:focus {
+            outline: none;
+            border-color: #16a34a;
+            box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+            background: white;
+        }
+
+    /* BUTTONS */
+    .actions {
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        margin-top: 30px;
+    }
+
+    .btn-secondary, .btn-primary {
+        border-radius: 6px;
+        padding: 10px 30px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        white-space: nowrap;
+    }
+
+    .btn-secondary {
+        background: white;
+        border: 1px solid #d1d5db;
+        color: #4b5563;
+    }
+
+    .btn-primary {
+        background: #16a34a;
+        border: 1px solid #16a34a;
+        color: white;
+        box-shadow: 0 4px 6px rgba(22, 163, 74, 0.2);
+    }
+
+    .btn-secondary:hover {
+        background: #f3f4f6;
+    }
+
+    .btn-primary:hover {
+        background: #15803d;
+    }
+
+    /* =========================================
+           FOOTER DESIGN
+           ========================================= */
+    .footer {
+        min-height: 96px;
+        border-top: 1px solid #e5e7eb;
+        background: #f9fafb;
+        padding: 20px 25px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: #6b7280;
+        font-size: 13px;
+        border-radius: 0 0 12px 12px;
+    }
+
+    .powered {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .tele-logo {
+        width: 50px;
+        height: 40px;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        background: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    }
+
+    /* মোবাইলের জন্য রেসপন্সিভ */
+    @@media (max-width: 768px) {
+        .modern-header {
+            flex-direction: column;
+            text-align: center;
+            gap: 10px;
+            padding: 15px;
+        }
+
+        .madrasa-title {
+            font-size: 18px;
+            letter-spacing: 0.5px;
+            white-space: nowrap;
+        }
+
+        .madrasa-subtitle {
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .form-row {
+            grid-template-columns: 1fr;
+            gap: 2px;
+        }
+
+        .form-label {
+            text-align: left;
+            padding-top: 0;
+        }
+
+        .colon {
+            display: none;
+        }
+
+        .actions {
+            flex-direction: column;
+        }
+
+        .btn-secondary, .btn-primary {
+            width: 100%;
+        }
+    }
+</style>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    
+    <script>
+        $(document).ready(function () {
+            // Class পরিবর্তন হলে Section আপডেট হবে
+            $("#SearchClassId").change(function () {
+                var classId = $(this).val();
+                $("#SearchSectionId").empty().append('<option value="">-- Select Section --</option>');
+                
+                if (classId) {
+                    $.ajax({
+                        url: '@Url.Action("GetSectionsByClassForSearch", "Results")',
+                        type: 'GET',
+                        data: { classId: classId },
+                        success: function (data) {
+                            $.each(data, function (i, item) {
+                                $("#SearchSectionId").append('<option value="' + item.id + '">' + item.name + '</option>');
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+}

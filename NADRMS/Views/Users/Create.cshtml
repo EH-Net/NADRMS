@@ -1,0 +1,66 @@
+﻿@model NADRMS.Models.User
+
+@{
+    ViewData["Title"] = "Create New User";
+}
+
+<div class="max-w-2xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Create New User</h2>
+        
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-red-500 mb-4"></div>
+
+            <div class="mb-4">
+                <label asp-for="FullName" class="block text-gray-700 font-semibold mb-2"></label>
+                <input asp-for="FullName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="e.g., Md. Rahim Uddin" />
+                <span asp-validation-for="FullName" class="text-red-500 text-sm"></span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label asp-for="Username" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="Username" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="e.g., 123456 or admin" />
+                    <span asp-validation-for="Username" class="text-red-500 text-sm"></span>
+                </div>
+
+                <div>
+                    <label asp-for="PasswordHash" class="block text-gray-700 font-semibold mb-2">Password</label>
+                    <input asp-for="PasswordHash" type="password" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="Enter secure password" />
+                    <span asp-validation-for="PasswordHash" class="text-red-500 text-sm"></span>
+                </div>
+            </div>
+
+            <div class="mb-6">
+                <label asp-for="Role" class="block text-gray-700 font-semibold mb-2"></label>
+                <select asp-for="Role" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500">
+                    <option value="">-- Select Role --</option>
+                    <option value="SuperAdmin">Super Admin (সুপার অ্যাডমিন)</option>
+                    <option value="Teacher">Teacher (শিক্ষক)</option>
+                    <option value="OfficeOperator">Office Operator (অফিস অপারেটর)</option>
+                </select>
+                <span asp-validation-for="Role" class="text-red-500 text-sm"></span>
+            </div>
+
+            <div class="mb-6">
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input asp-for="IsActive" type="checkbox" class="form-checkbox h-5 w-5 text-blue-600" checked />
+                    <span class="text-gray-700 font-semibold">Account Active</span>
+                </label>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Create User
+                </button>
+                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Back to List</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

@@ -1,0 +1,25 @@
+﻿@{
+    ViewData["Title"] = "Add Section";
+}
+
+<div class="max-w-2xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6 border-t-4 border-green-500">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Add Section to @ViewBag.ClassName</h2>
+        
+        <form asp-action="AddSection" method="post">
+            <input type="hidden" name="classId" value="@ViewBag.ClassId" />
+            
+            <div class="mb-6">
+                <label class="block text-gray-700 font-semibold mb-2">Section Name</label>
+                <input type="text" name="sectionName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-green-500" placeholder="e.g., A, B, C" required />
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Add Section
+                </button>
+                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Back to List</a>
+            </div>
+        </form>
+    </div>
+</div>

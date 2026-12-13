@@ -1,0 +1,48 @@
+﻿@model NADRMS.Models.ExamViewModel
+
+@{
+    ViewData["Title"] = "Edit Exam";
+}
+
+<div class="max-w-2xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Edit Exam</h2>
+        
+        <form asp-action="Edit">
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="text-red-500 mb-4"></div>
+
+            <div class="mb-4">
+                <label asp-for="ExamName" class="block text-gray-700 font-semibold mb-2"></label>
+                <input asp-for="ExamName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                <span asp-validation-for="ExamName" class="text-red-500 text-sm"></span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div>
+                    <label asp-for="Session" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="Session" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                    <span asp-validation-for="Session" class="text-red-500 text-sm"></span>
+                </div>
+                <div>
+                    <label asp-for="ExamDate" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="ExamDate" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                    <span asp-validation-for="ExamDate" class="text-red-500 text-sm"></span>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Update Exam
+                </button>
+                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Back to List</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

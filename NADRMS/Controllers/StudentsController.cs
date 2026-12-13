@@ -1,0 +1,292 @@
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using NADRMS.Data;
+using NADRMS.Models;
+using NADRMS.Services;
+
+namespace NADRMS.Controllers
+{
+    [Authorize(Roles = "SuperAdmin,Teacher,OfficeOperator")]
+    public class StudentsController : Controller
+    {
+        private readonly ApplicationDbContext _context;
+        private readonly IActivityLogService _logService;
+
+
+        public StudentsController(ApplicationDbContext context,IActivityLogService logService)
+        {
+            _context = context;
+            _logService = logService;
+        }
+
+        
+        // GET: Students (With Search Filter)
+        public async Task<IActionResult> Index(int? classId, int? sectionId, string session, string roll, string name)
+        {
+            // ড্রপডাউনের জন্য ডেটা পাঠানো হচ্ছে
+            ViewBag.ClassList = new SelectList(await _context.Classes.ToListAsync(), "Id", "ClassName", classId);
+
+            // ক্লাস সিলেক্ট করা থাকলে সেই ক্লাসের সেকশন লোড হবে
+            if (classId.HasValue)
+            {
+                ViewBag.SectionList = new SelectList(await _context.Sections.Where(s => s.ClassId == classId).ToListAsync(), "Id", "SectionName", sectionId);
+            }
+            else
+            {
+                ViewBag.SectionList = new SelectList(new List<Section>(), "Id", "SectionName");
+            }
+
+            // সেশন লিস্ট (ডেটাবেস থেকে ইউনিক সেশন বের করা)
+            ViewBag.SessionList = new SelectList(await _context.Students.Select(s => s.Session).Distinct().ToListAsync(), session);
+
+            // কুয়েরি তৈরি
+            var query = _context.Students.Include(s => s.Class).Include(s => s.Section).AsQueryable();
+
+            // ফিল্টারিং লজিক
+            if (classId.HasValue && classId > 0)
+            {
+                query = query.Where(s => s.ClassId == classId);
+            }
+
+            if (sectionId.HasValue && sectionId > 0)
+            {
+                query = query.Where(s => s.SectionId == sectionId);
+            }
+
+            if (!string.IsNullOrEmpty(session))
+            {
+                query = query.Where(s => s.Session == session);
+            }
+
+            if (!string.IsNullOrEmpty(roll))
+            {
+                query = query.Where(s => s.Roll.Contains(roll)); // আংশিক রোল সার্চ
+            }
+
+            if (!string.IsNullOrEmpty(name))
+            {
+                query = query.Where(s => s.Name.Contains(name)); // আংশিক নাম সার্চ
+            }
+
+            // রোল অনুযায়ী অ্যাসেন্ডিং অর্ডারে সাজানো
+            var studentsList = await query.ToListAsync();
+            var students = studentsList
+                .OrderBy(s => {
+                    int rollNumber;
+                    return int.TryParse(s.Roll, out rollNumber) ? rollNumber : int.MaxValue;
+                })
+                .ToList();
+
+            return View(students);
+        }
+
+        // GET: Students/Create
+        public IActionResult Create()
+        {
+            var model = new StudentViewModel();
+            PopulateDropDowns(model);
+            return View(model);
+        }
+
+        // POST: Students/Create
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Create(StudentViewModel model)
+        {
+            if (ModelState.IsValid)
+            {
+                // Check for duplicate roll in same class, section and session
+                var existingStudent = await _context.Students.AnyAsync(s =>
+                    s.ClassId == model.ClassId &&
+                    s.SectionId == model.SectionId &&
+                    s.Roll == model.Roll &&
+                    s.Session == model.Session);
+
+                if (existingStudent)
+                {
+                    ModelState.AddModelError("Roll", "This Roll already exists in this Class, Section and Session.");
+                    PopulateDropDowns(model);
+                    return View(model);
+                }
+
+                var student = new Student
+                {
+                    Name = model.Name,
+                    ClassId = model.ClassId,
+                    SectionId = model.SectionId,
+                    Roll = model.Roll,
+                    Session = model.Session,
+                    Group = model.Group,
+                    // Audit Trail Data
+                    CreatedBy = User.Identity?.Name,
+                    CreatedAt = DateTime.Now
+
+                };
+               
+                _context.Add(student);
+                await _context.SaveChangesAsync();
+                await _logService.LogAsync("Create", $"Created student {student.Name} (Roll: {student.Roll})");
+                TempData["Success"] = "Student created successfully!";
+                return RedirectToAction(nameof(Index));
+            }
+
+            PopulateDropDowns(model);
+            return View(model);
+        }
+
+        // GET: Students/Edit/5
+        public async Task<IActionResult> Edit(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var student = await _context.Students.FindAsync(id);
+            if (student == null) return NotFound();
+
+            var model = new StudentViewModel
+            {
+                Id = student.Id,
+                Name = student.Name,
+                ClassId = student.ClassId,
+                SectionId = student.SectionId,
+                Roll = student.Roll,
+                Session = student.Session,
+                Group = student.Group
+            };
+
+            PopulateDropDowns(model);
+            return View(model);
+        }
+
+        // POST: Students/Edit/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, StudentViewModel model)
+        {
+            if (id != model.Id) return NotFound();
+
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    var student = await _context.Students.FindAsync(id);
+                    if (student == null) return NotFound();
+
+                    // Check for duplicate roll (excluding current student)
+                    var existingStudent = await _context.Students.AnyAsync(s =>
+                        s.Id != id &&
+                        s.ClassId == model.ClassId &&
+                        s.SectionId == model.SectionId &&
+                        s.Roll == model.Roll &&
+                        s.Session == model.Session);
+
+                    if (existingStudent)
+                    {
+                        ModelState.AddModelError("Roll", "This Roll already exists in this Class, Section and Session.");
+                        PopulateDropDowns(model);
+                        return View(model);
+                    }
+
+                    student.Name = model.Name;
+                    student.ClassId = model.ClassId;
+                    student.SectionId = model.SectionId;
+                    student.Roll = model.Roll;
+                    student.Session = model.Session;
+                    student.Group = model.Group;
+                    // Audit Trail Data
+                    student.UpdatedBy = User.Identity?.Name;
+                    student.UpdatedAt = DateTime.Now;
+
+                    _context.Update(student);
+                    await _context.SaveChangesAsync();
+                    await _logService.LogAsync("Update", $"Updated student {student.Name} (Roll: {student.Roll})");
+                    TempData["Success"] = "Student updated successfully!";
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!StudentExists(model.Id)) return NotFound();
+                    else throw;
+                }
+                return RedirectToAction(nameof(Index));
+            }
+
+            PopulateDropDowns(model);
+            return View(model);
+        }
+
+        // GET: Students/Delete/5
+        public async Task<IActionResult> Delete(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var student = await _context.Students
+                .Include(s => s.Class)
+                .Include(s => s.Section)
+                .FirstOrDefaultAsync(m => m.Id == id);
+
+            if (student == null) return NotFound();
+
+            return View(student);
+        }
+
+        // POST: Students/Delete/5
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteConfirmed(int id)
+        {
+            var student = await _context.Students.FindAsync(id);
+            if (student != null)
+            {
+                _context.Students.Remove(student);
+                await _context.SaveChangesAsync();
+                await _logService.LogAsync("Delete", $"Deleted student {student.Name} (Roll: {student.Roll})");
+                TempData["Success"] = "Student deleted successfully!";
+            }
+            return RedirectToAction(nameof(Index));
+        }
+
+        private bool StudentExists(int id)
+        {
+            return _context.Students.Any(e => e.Id == id);
+        }
+
+        // Helper method to load Dropdowns
+        private void PopulateDropDowns(StudentViewModel model)
+        {
+            model.ClassList = _context.Classes
+                .Select(c => new SelectListItem
+                {
+                    Value = c.Id.ToString(),
+                    Text = c.ClassName
+                }).ToList();
+
+            // If Class is selected, load its Sections
+            if (model.ClassId > 0)
+            {
+                model.SectionList = _context.Sections
+                    .Where(s => s.ClassId == model.ClassId)
+                    .Select(s => new SelectListItem
+                    {
+                        Value = s.Id.ToString(),
+                        Text = s.SectionName
+                    }).ToList();
+            }
+            else
+            {
+                model.SectionList = new List<SelectListItem>();
+            }
+        }
+
+        // API Endpoint for AJAX to load sections based on Class selection
+        [HttpGet]
+        public async Task<JsonResult> GetSectionsByClass(int classId)
+        {
+            var sections = await _context.Sections
+                .Where(s => s.ClassId == classId)
+                .Select(s => new { id = s.Id, name = s.SectionName })
+                .ToListAsync();
+            return Json(sections);
+        }
+    }
+}

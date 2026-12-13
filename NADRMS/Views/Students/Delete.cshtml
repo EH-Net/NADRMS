@@ -1,0 +1,44 @@
+﻿@model NADRMS.Models.Student
+
+@{
+    ViewData["Title"] = "Delete Student";
+}
+
+<div class="max-w-2xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6 border-t-4 border-red-500">
+        <h2 class="text-2xl font-bold text-red-600 mb-6">Are you sure you want to delete this student?</h2>
+        
+        <dl class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div>
+                <dt class="text-gray-600 font-semibold">Name</dt>
+                <dd class="text-gray-800 text-lg">@Model.Name</dd>
+            </div>
+            <div>
+                <dt class="text-gray-600 font-semibold">Roll</dt>
+                <dd class="text-gray-800 text-lg">@Model.Roll</dd>
+            </div>
+            <div>
+                <dt class="text-gray-600 font-semibold">Class</dt>
+                <dd class="text-gray-800 text-lg">@Model.Class?.ClassName</dd>
+            </div>
+            <div>
+                <dt class="text-gray-600 font-semibold">Section</dt>
+                <dd class="text-gray-800 text-lg">@Model.Section?.SectionName</dd>
+            </div>
+            <div>
+                <dt class="text-gray-600 font-semibold">Session</dt>
+                <dd class="text-gray-800 text-lg">@Model.Session</dd>
+            </div>
+        </dl>
+
+        <form asp-action="Delete">
+            <input type="hidden" asp-for="Id" />
+            <div class="flex items-center space-x-4">
+                <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Yes, Delete
+                </button>
+                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>

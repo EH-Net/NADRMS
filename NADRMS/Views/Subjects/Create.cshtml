@@ -1,0 +1,176 @@
+﻿@model NADRMS.Models.SubjectViewModel
+
+@{
+    ViewData["Title"] = "Add New Subject";
+}
+
+<div class="max-w-3xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Add New Subject</h2>
+        
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-red-500 mb-4"></div>
+
+            <!-- গ্রিড লেআউট: ২ কলাম -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                
+                <!-- Subject Name -->
+                <div>
+                    <label asp-for="SubjectName" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="SubjectName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                    <span asp-validation-for="SubjectName" class="text-red-500 text-sm"></span>
+                </div>
+
+                <!-- Subject Order -->
+                <div>
+                    <label asp-for="SubjectOrder" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="SubjectOrder" type="number" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="e.g., 1, 2, 3" />
+                    <span asp-validation-for="SubjectOrder" class="text-red-500 text-sm"></span>
+                </div>
+
+                <!-- Class -->
+                <div>
+                    <label asp-for="ClassId" class="block text-gray-700 font-semibold mb-2"></label>
+                    <select asp-for="ClassId" asp-items="Model.ClassList" id="ClassId" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500">
+                        <option value="">-- Select Class --</option>
+                    </select>
+                    <span asp-validation-for="ClassId" class="text-red-500 text-sm"></span>
+                </div>
+
+                <!-- Group (Class এর ডানদিকে) -->
+                <div class="hidden" id="GroupDiv">
+                    <label asp-for="Group" class="block text-gray-700 font-semibold mb-2"></label>
+                    <select asp-for="Group" id="Group" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500">
+                        <option value="">-- Select Group --</option>
+                        <option value="Science">Science Group</option>
+                        <option value="Arts">Arts Group</option>
+                        <option value="Commerce">Commerce Group</option>
+                    </select>
+                    <span asp-validation-for="Group" class="text-red-500 text-sm"></span>
+                </div>
+               
+            </div>
+
+            <!-- Checkbox Options -->
+            <div class="flex space-x-6 mb-6 bg-gray-50 p-4 rounded border">
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input asp-for="IsOptional" class="form-checkbox h-5 w-5 text-blue-600" />
+                    <span class="text-gray-700 font-semibold"> 4th Subject</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input asp-for="WrittenOnly" id="WrittenOnly" class="form-checkbox h-5 w-5 text-blue-600" />
+                    <span class="text-gray-700 font-semibold">Written Only</span>
+                </label>
+                <label class="flex items-center space-x-2 cursor-pointer">
+                    <input asp-for="IsPractical" id="IsPractical" class="form-checkbox h-5 w-5 text-blue-600" />
+                    <span class="text-gray-700 font-semibold">Has Practical</span>
+                </label>
+            </div>
+
+            <!-- Mark Structure Area -->
+            <div class="bg-blue-50 p-4 rounded border border-blue-200 mb-6">
+                <h3 class="text-lg font-semibold text-blue-800 mb-3">Mark Structure</h3>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Written Only Field -->
+                    <div id="WrittenFields" class="hidden">
+                        <label asp-for="WrittenFullMark" class="block text-gray-700 font-semibold mb-2"></label>
+                        <input asp-for="WrittenFullMark" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                        <span asp-validation-for="WrittenFullMark" class="text-red-500 text-sm"></span>
+                    </div>
+
+                    <!-- CQ Field -->
+                    <div id="CQFields">
+                        <label asp-for="CQFullMark" class="block text-gray-700 font-semibold mb-2"></label>
+                        <input asp-for="CQFullMark" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                        <span asp-validation-for="CQFullMark" class="text-red-500 text-sm"></span>
+                    </div>
+                    
+                    <!-- MCQ Field -->
+                    <div id="MCQFields">
+                        <label asp-for="MCQFullMark" class="block text-gray-700 font-semibold mb-2"></label>
+                        <input asp-for="MCQFullMark" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                        <span asp-validation-for="MCQFullMark" class="text-red-500 text-sm"></span>
+                    </div>
+
+                    <!-- Practical Field -->
+                    <div id="PracticalFields" class="hidden">
+                        <label asp-for="PracticalFullMark" class="block text-gray-700 font-semibold mb-2"></label>
+                        <input asp-for="PracticalFullMark" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                        <span asp-validation-for="PracticalFullMark" class="text-red-500 text-sm"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Save Subject
+                </button>
+                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Back to List</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    
+    <script>
+        $(document).ready(function () {
+            
+            // ==========================================
+            // ১. Mark Structure (Written/CQ/MCQ/Practical) টগল
+            // ==========================================
+            function toggleMarkFields() {
+                var isWrittenOnly = $('#WrittenOnly').is(':checked');
+                var isPractical = $('#IsPractical').is(':checked');
+
+                if (isWrittenOnly) {
+                    $('#WrittenFields').removeClass('hidden');
+                    $('#CQFields').addClass('hidden');
+                    $('#MCQFields').addClass('hidden');
+                } else {
+                    $('#WrittenFields').addClass('hidden');
+                    $('#CQFields').removeClass('hidden');
+                    $('#MCQFields').removeClass('hidden');
+                }
+
+                if (isPractical) {
+                    $('#PracticalFields').removeClass('hidden');
+                } else {
+                    $('#PracticalFields').addClass('hidden');
+                }
+            }
+
+            toggleMarkFields();
+            $('#WrittenOnly, #IsPractical').change(function () {
+                toggleMarkFields();
+            });
+
+
+            // ==========================================
+            // ২. Group Dropdown টগল (ক্লাস ৯-১২ হলে দেখাবে)
+            // ==========================================
+            function toggleGroupDropdown() {
+                var selectedClassText = $("#ClassId option:selected").text().toLowerCase();
+                
+                if (selectedClassText.includes('9') || selectedClassText.includes('nine') ||
+                    selectedClassText.includes('10') || selectedClassText.includes('ten') ||
+                    selectedClassText.includes('11') || selectedClassText.includes('eleven') ||
+                    selectedClassText.includes('12') || selectedClassText.includes('twelve')) {
+                    $("#GroupDiv").removeClass('hidden');
+                } else {
+                    $("#GroupDiv").addClass('hidden');
+                    $("#Group").val('');
+                }
+            }
+
+            toggleGroupDropdown();
+            $("#ClassId").change(function () {
+                toggleGroupDropdown();
+            });
+        });
+    </script>
+}

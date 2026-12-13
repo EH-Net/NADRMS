@@ -1,0 +1,84 @@
+﻿@model IEnumerable<NADRMS.Models.ExamResult>
+
+@{
+    ViewData["Title"] = "Result Sheet";
+}
+
+<div class="max-w-6xl mx-auto mt-8 px-4">
+    <div class="flex justify-between items-center mb-6">
+        <div>
+            <h2 class="text-2xl font-bold text-gray-800">Result Sheet</h2>
+            <p class="text-gray-600">@ViewBag.ExamName | @ViewBag.ClassName - @ViewBag.SectionName</p>
+        </div>
+        <a asp-action="MeritList" asp-route-examId="@Context.Request.Query["examId"]" asp-route-classId="@Context.Request.Query["classId"]" asp-route-sectionId="@Context.Request.Query["sectionId"]" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded shadow transition">
+            View Merit List (PDF)
+        </a>
+        <a asp-action="DownloadBulkTranscripts"
+           asp-route-examId="@Context.Request.Query["examId"]"
+           asp-route-classId="@Context.Request.Query["classId"]"
+           asp-route-sectionId="@Context.Request.Query["sectionId"]"
+           class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+            Download All Transcripts (PDF)
+        </a>
+        <a asp-action="Generate" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow transition">
+            Generate Again / New Search
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+            @TempData["Success"]
+        </div>
+    }
+
+    <div class="bg-white shadow-md rounded-lg overflow-hidden border">
+        <table class="min-w-full leading-normal">
+            <thead>
+                <tr class="bg-gray-800 text-white uppercase text-sm leading-normal">
+                    <th class="py-3 px-4 text-center w-16">Merit</th>
+                    <th class="py-3 px-4 text-left">Roll</th>
+                    <th class="py-3 px-4 text-left">Student Name</th>
+                    <th class="py-3 px-4 text-center">Total Marks</th>
+                    <th class="py-3 px-4 text-center">GPA</th>
+                    <th class="py-3 px-4 text-center">Grade</th>
+                    <th class="py-3 px-4 text-center">Status</th>
+                    <th class="py-3 px-4 text-center">Action</th>
+                </tr>
+            </thead>
+            <tbody class="text-gray-700 text-sm font-light">
+                @foreach (var item in Model)
+                {
+                    <tr class="border-b border-gray-200 hover:bg-gray-50">
+                        <td class="py-3 px-4 text-center font-bold text-lg @(item.IsPassed ? "text-blue-600" : "text-gray-400")">
+                            @(item.MeritPosition > 0 ? item.MeritPosition.ToString() : "-")
+                        </td>
+                        <td class="py-3 px-4 text-left font-medium">@item.Student?.Roll</td>
+                        <td class="py-3 px-4 text-left">@item.Student?.Name</td>
+                        <td class="py-3 px-4 text-center font-semibold">@item.TotalMarks</td>
+                        <td class="py-3 px-4 text-center font-bold @(item.IsPassed ? "text-green-600" : "text-red-600")">@item.GPA.ToString("0.00")</td>
+                        <td class="py-3 px-4 text-center">
+                            <span class="px-3 py-1 rounded-full text-xs font-bold @(item.IsPassed ? "bg-green-100 text-green-800" : "bg-red-100 text-red-800")">
+                                @item.FinalGrade
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-center font-semibold @(item.IsPassed ? "text-green-600" : "text-red-600")">
+                            @if (item.IsPassed)
+                            {
+                                <span>PASSED</span>
+                            }
+                            else
+                            {
+                                int failCount = item.ExamResultDetails != null ? item.ExamResultDetails.Count(d => !d.IsPassed) : 0;
+                                <span>FAILED <span class="text-sm text-gray-500">[@failCount]</span></span>
+                            }
+                        </td>
+                        <td class="py-3 px-4 text-center">
+                            <a asp-action="Transcript" asp-route-id="@item.Id" class="text-blue-600 hover:text-blue-800 font-bold underline">View Transcript</a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

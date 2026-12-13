@@ -1,0 +1,124 @@
+﻿@model NADRMS.Models.StudentViewModel
+
+@{
+    ViewData["Title"] = "Add New Student";
+}
+
+<div class="max-w-2xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Add New Student</h2>
+        
+        <form asp-action="Create">
+            <div asp-validation-summary="ModelOnly" class="text-red-500 mb-4"></div>
+
+            <div class="mb-4">
+                <label asp-for="Name" class="block text-gray-700 font-semibold mb-2"></label>
+                <input asp-for="Name" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                <span asp-validation-for="Name" class="text-red-500 text-sm"></span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label asp-for="ClassId" class="block text-gray-700 font-semibold mb-2"></label>
+                    <select asp-for="ClassId" asp-items="Model.ClassList" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" id="ClassId">
+                        <option value="">-- Select Class --</option>
+                    </select>
+                    <span asp-validation-for="ClassId" class="text-red-500 text-sm"></span>
+                </div>              
+
+                <div>
+                    <label asp-for="SectionId" class="block text-gray-700 font-semibold mb-2"></label>
+                    <select asp-for="SectionId" asp-items="Model.SectionList" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" id="SectionId">
+                        <option value="">-- Select Section --</option>
+                    </select>
+                    <span asp-validation-for="SectionId" class="text-red-500 text-sm"></span>
+                </div>
+                <div class="mb-4 hidden" id="StudentGroupDiv">
+                    <!-- শুরুতে hidden থাকবে -->
+                    <label asp-for="Group" class="block text-gray-700 font-semibold mb-2"></label>
+                    <select asp-for="Group" id="StudentGroup" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500">
+                        <option value="">-- Select Group --</option>
+                        <option value="Science">Science Group</option>
+                        <option value="Arts">Arts Group</option>
+                        <option value="Commerce">Commerce Group</option>
+                    </select>
+                    <span asp-validation-for="Group" class="text-red-500 text-sm"></span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div>
+                    <label asp-for="Roll" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="Roll" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
+                    <span asp-validation-for="Roll" class="text-red-500 text-sm"></span>
+                </div>
+
+                <div>
+                    <label asp-for="Session" class="block text-gray-700 font-semibold mb-2"></label>
+                    <input asp-for="Session" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="e.g., 2026" />
+                    <span asp-validation-for="Session" class="text-red-500 text-sm"></span>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-4">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Save Student
+                </button>
+                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Back to List</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+    
+    <script>
+        $(document).ready(function () {
+            $("#ClassId").change(function () {
+                var classId = $(this).val();
+                $("#SectionId").empty();
+                $("#SectionId").append('<option value="">-- Select Section --</option>');
+                
+                if (classId) {
+                    $.ajax({
+                        url: '@Url.Action("GetSectionsByClass", "Students")',
+                        type: 'GET',
+                        data: { classId: classId },
+                        success: function (data) {
+                            $.each(data, function (i, item) {
+                                $("#SectionId").append('<option value="' + item.id + '">' + item.name + '</option>');
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+    <script>
+        $(document).ready(function () {
+            // Group টগল ফাংশন (আপডেট করা)
+            function toggleStudentGroup() {
+                var selectedClassText = $("#ClassId option:selected").text().toLowerCase();
+                
+                if (selectedClassText.includes('9') || selectedClassText.includes('nine') ||
+                    selectedClassText.includes('10') || selectedClassText.includes('ten') ||
+                    selectedClassText.includes('11') || selectedClassText.includes('eleven') ||
+                    selectedClassText.includes('12') || selectedClassText.includes('twelve')) {
+                    $("#StudentGroupDiv").removeClass('hidden');
+                } else {
+                    $("#StudentGroupDiv").addClass('hidden');
+                    $("#StudentGroup").val('');
+                }
+            }
+
+            toggleStudentGroup();
+            $("#ClassId").change(function () { toggleStudentGroup(); });
+
+            // Class পরিবর্তন হলে Section আপডেট (আপনার আগের কোড)
+            // ...
+        });
+    </script>
+}

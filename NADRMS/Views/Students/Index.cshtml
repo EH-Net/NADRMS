@@ -1,0 +1,135 @@
+﻿@model IEnumerable<NADRMS.Models.Student>
+
+@{
+    ViewData["Title"] = "Student List";
+}
+
+<div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold text-gray-800">Student List</h2>
+    <a asp-action="Create" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow transition duration-200">
+        + Add New Student
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 relative" role="alert">
+        <span class="block sm:inline">@TempData["Success"]</span>
+    </div>
+}
+
+<!-- Search Filter Section -->
+<div class="bg-gray-50 p-4 rounded-lg shadow-sm border mb-6">
+    <form asp-action="Index" method="get" class="grid grid-cols-1 md:grid-cols-6 gap-4 items-end">
+        <!-- Class Dropdown -->
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Class</label>
+            <select name="classId" id="FilterClassId" asp-items="ViewBag.ClassList" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                <option value="">-- All Classes --</option>
+            </select>
+        </div>
+
+        <!-- Section Dropdown -->
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Section</label>
+            <select name="sectionId" id="FilterSectionId" asp-items="ViewBag.SectionList" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                <option value="">-- All Sections --</option>
+            </select>
+        </div>
+
+        <!-- Session Dropdown -->
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Session</label>
+            <select name="session" asp-items="ViewBag.SessionList" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500">
+                <option value="">-- All Sessions --</option>
+            </select>
+        </div>
+
+        <!-- Roll TextBox -->
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Roll</label>
+            <input type="text" name="roll" value="@Context.Request.Query["roll"]" placeholder="Enter Roll" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <!-- Name TextBox -->
+        <div>
+            <label class="block text-sm font-semibold text-gray-700 mb-1">Name</label>
+            <input type="text" name="name" value="@Context.Request.Query["name"]" placeholder="Enter Name" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex space-x-2">
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow transition w-full">
+                Search
+            </button>
+            <a asp-action="Index" class="bg-gray-400 hover:bg-gray-500 text-white font-semibold py-2 px-4 rounded shadow transition text-center w-full">
+                Reset
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Student Table -->
+<div class="bg-white shadow-md rounded-lg overflow-hidden mb-10">
+    <table class="min-w-full leading-normal">
+        <thead>
+            <tr class="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
+                <th class="py-3 px-6 text-left">Roll</th>
+                <th class="py-3 px-6 text-left">Name</th>
+                <th class="py-3 px-6 text-left">Class</th>
+                <th class="py-3 px-6 text-left">Section</th>
+                <th class="py-3 px-6 text-left">Session</th>
+                <th class="py-3 px-6 text-center">Actions</th>
+            </tr>
+        </thead>
+        <tbody class="text-gray-600 text-sm font-light">
+            @if (!Model.Any())
+            {
+                <tr>
+                    <td colspan="6" class="py-4 px-6 text-center text-gray-500">No students found matching your criteria.</td>
+                </tr>
+            }
+            @foreach (var item in Model)
+            {
+                <tr class="border-b border-gray-200 hover:bg-gray-100">
+                    <td class="py-3 px-6 text-left whitespace-nowrap font-medium">@item.Roll</td>
+                    <td class="py-3 px-6 text-left">@item.Name</td>
+                    <td class="py-3 px-6 text-left">@(item.Class?.ClassName)</td>
+                    <td class="py-3 px-6 text-left">@(item.Section?.SectionName)</td>
+                    <td class="py-3 px-6 text-left">@item.Session</td>
+                    <td class="py-3 px-6 text-center">
+                        <div class="flex item-center justify-center space-x-2">
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="text-yellow-500 hover:text-yellow-700 font-semibold">Edit</a>
+                            <a asp-action="Delete" asp-route-id="@item.Id" class="text-red-500 hover:text-red-700 font-semibold">Delete</a>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            // ক্লাস ফিল্টার পরিবর্তন হলে সেকশন আপডেট হবে
+            $("#FilterClassId").change(function () {
+                var classId = $(this).val();
+                $("#FilterSectionId").empty().append('<option value="">-- All Sections --</option>');
+                
+                if (classId) {
+                    $.ajax({
+                        url: '@Url.Action("GetSectionsByClass", "Students")',
+                        type: 'GET',
+                        data: { classId: classId },
+                        success: function (data) {
+                            $.each(data, function (i, item) {
+                                $("#FilterSectionId").append('<option value="' + item.id + '">' + item.name + '</option>');
+                            });
+                        }
+                    });
+                }
+            });
+        });
+    </script>
+}

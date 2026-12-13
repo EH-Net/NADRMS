@@ -1,0 +1,49 @@
+﻿@model IEnumerable<NADRMS.Models.Exam>
+
+@{
+    ViewData["Title"] = "Exam List";
+}
+
+<div class="flex justify-between items-center mb-6">
+    <h2 class="text-2xl font-bold text-gray-800">Exam List</h2>
+    <a asp-action="Create" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded shadow transition duration-200">
+        + Create New Exam
+    </a>
+</div>
+
+@if (TempData["Success"] != null)
+{
+    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4 relative" role="alert">
+        <span class="block sm:inline">@TempData["Success"]</span>
+    </div>
+}
+
+<div class="bg-white shadow-md rounded-lg overflow-hidden">
+    <table class="min-w-full leading-normal">
+        <thead>
+            <tr class="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
+                <th class="py-3 px-6 text-left">Exam Name</th>
+                <th class="py-3 px-6 text-left">Session</th>
+                <th class="py-3 px-6 text-left">Exam Date</th>
+                <th class="py-3 px-6 text-center">Actions</th>
+            </tr>
+        </thead>
+        <tbody class="text-gray-600 text-sm font-light">
+            @foreach (var item in Model)
+            {
+                <tr class="border-b border-gray-200 hover:bg-gray-100">
+                    <td class="py-3 px-6 text-left whitespace-nowrap font-medium">@item.ExamName</td>
+                    <td class="py-3 px-6 text-left">@item.Session</td>
+                    <td class="py-3 px-6 text-left">@item.ExamDate.ToString("dd MMM yyyy")</td>
+                    <td class="py-3 px-6 text-center">
+                        <div class="flex item-center justify-center space-x-3">
+                            <a asp-action="ManageSubjects" asp-route-id="@item.Id" class="text-green-600 hover:text-green-800 font-semibold">Assign Subjects</a>
+                            <a asp-action="Edit" asp-route-id="@item.Id" class="text-yellow-500 hover:text-yellow-700">Edit</a>
+                            <a asp-action="Delete" asp-route-id="@item.Id" class="text-red-500 hover:text-red-700">Delete</a>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

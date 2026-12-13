@@ -1,0 +1,85 @@
+﻿@{
+    ViewData["Title"] = "Generate Results";
+}
+
+<div class="max-w-2xl mx-auto mt-10">
+    <div class="bg-white shadow-md rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Generate Exam Results</h2>
+
+        @if (TempData["Error"] != null)
+        {
+            <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                @TempData["Error"]
+            </div>
+        }
+
+        <form asp-action="Generate" method="post">
+            <div class="mb-4">
+                <label class="block text-gray-700 font-semibold mb-2">Select Exam</label>
+                <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500" required>
+                    <option value="">-- Select Exam --</option>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <div>
+                    <label class="block text-gray-700 font-semibold mb-2">Select Class</label>
+                    <select name="classId" id="ClassId" asp-items="ViewBag.ClassList" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500" required>
+                        <option value="">-- Select Class --</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-gray-700 font-semibold mb-2">Select Section</label>
+                    <select name="sectionId" id="SectionId" class="w-full px-3 py-2 border rounded focus:outline-none focus:border-blue-500" required>
+                        <option value="">-- Select Section --</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between">
+                <button type="submit" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
+                    Calculate & Generate Results
+                </button>
+                <a href="javascript:void(0);" id="viewResultsBtn" class="text-blue-600 font-semibold py-2 px-6 rounded shadow">View Results</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            $("#ClassId").change(function () {
+                var classId = $(this).val();
+                $("#SectionId").empty().append('<option value="">-- Select Section --</option>');
+                
+                if (classId) {
+                    $.ajax({
+                        url: '@Url.Action("GetSections", "Results")',
+                        type: 'GET',
+                        data: { classId: classId },
+                        success: function (data) {
+                            $.each(data, function (i, item) {
+                                $("#SectionId").append('<option value="' + item.id + '">' + item.name + '</option>');
+                            });
+                        }
+                    });
+                }
+            });
+        });
+        // View Results বাটনের জন্য ডাইনামিক লিংক তৈরি
+        document.getElementById('viewResultsBtn').addEventListener('click', function () {
+            var examId = document.querySelector('select[name="examId"]').value;
+            var classId = document.getElementById('ClassId').value;
+            var sectionId = document.getElementById('SectionId').value;
+
+            if (!examId || !classId || !sectionId) {
+                alert("Please select Exam, Class, and Section to view results.");
+                return;
+            }
+
+            // URL তৈরি করে রিডাইরেক্ট করা
+            window.location.href = '@Url.Action("Index", "Results")?examId=' + examId + '&classId=' + classId + '&sectionId=' + sectionId;
+        });
+    </script>
+}
