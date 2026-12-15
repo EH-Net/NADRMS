@@ -25,34 +25,36 @@
 <body class="bg-slate-50 flex flex-col min-h-screen font-sans antialiased">
     
     <!-- ========================================== -->
-    <!-- ১. টপ হেডার (ব্যাংকিং স্টাইল) -->
+    <!-- ১. টপ হেডার (প্রফেশনাল ব্যাংকিং স্টাইল) -->
     <!-- ========================================== -->
     <header class="bg-white border-b border-slate-200 shadow-sm sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
                 
-                <div class="flex items-center space-x-3">
-                    <div class="bg-white p-1 rounded-full shadow-sm">
+                <!-- বাম দিকে: লোগো এবং প্রতিষ্ঠানের নাম -->
+                <a asp-controller="Home" asp-action="Index" class="flex items-center space-x-3">
+                    <div class="bg-white p-1 rounded-full shadow-sm border border-slate-100">
                         <img src="~/images/logo.png" alt="Logo" class="h-10 w-10 object-contain rounded-full" />
                     </div>
                     <div>
-                        <h1 class="text-lg font-bold text-slate-800 leading-tight">Norshingpur Adarsha Dakhil Madrasah</h1>
+                        <h1 class="text-lg font-bold text-slate-800 leading-tight">Norsingpur Adarsha Dakhil Madrasah</h1>
                         <p class="text-xs text-slate-500 font-medium">Result Management System</p>
                     </div>
-                </div>
+                </a>
                 
-                <div class="flex items-center space-x-4">
+                <!-- ডান দিকে: ইউজার প্রোফাইল এবং লগআউট -->
+                <div class="flex items-center space-x-3">
                     @if (User.Identity.IsAuthenticated)
                     {
                         <div class="hidden md:flex flex-col text-right">
                             <span class="text-sm font-semibold text-slate-700">@User.Identity.Name</span>
-                            <span class="text-xs text-slate-500">@(User.IsInRole("SuperAdmin") ? "Super Admin" : "User")</span>
+                            <span class="text-xs text-slate-500">@(User.IsInRole("SuperAdmin") ? "Super Admin" : User.IsInRole("Teacher") ? "Teacher" : "Office Operator")</span>
                         </div>
-                        <div class="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold border border-blue-200">
+                        <div class="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold border border-blue-200">
                             @User.Identity.Name.Substring(0, 1).ToUpper()
                         </div>
-                        <form asp-controller="Account" asp-action="Logout" method="post" class="inline ml-2">
-                            <button type="submit" class="text-slate-500 hover:text-red-600 transition" title="Logout">
+                        <form asp-controller="Account" asp-action="Logout" method="post" class="inline ml-1">
+                            <button type="submit" class="text-slate-500 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition" title="Logout">
                                 <i data-lucide="log-out" class="h-5 w-5"></i>
                             </button>
                         </form>
@@ -63,61 +65,166 @@
     </header>
 
     <!-- ========================================== -->
-    <!-- ২. নেভিগেশন মেনু বার -->
+    <!-- ২. স্মার্ট ড্রপডাউন নেভিগেশন মেনু বার -->
     <!-- ========================================== -->
-    <nav class="bg-slate-800 text-slate-300 shadow-md">
+    <nav class="bg-slate-800 text-slate-300 shadow-md relative z-40">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex space-x-1 h-12 items-center">
+            <div class="flex items-center justify-between h-12">
                 
-                <a asp-controller="Home" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                    <i data-lucide="layout-dashboard" class="h-4 w-4"></i> <span>Dashboard</span>
-                </a>
-                
-                <a asp-controller="Students" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                    <i data-lucide="users" class="h-4 w-4"></i> <span>Students</span>
-                </a>
-                
-                <a asp-controller="Subjects" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                    <i data-lucide="book" class="h-4 w-4"></i> <span>Subjects</span>
-                </a>
-                
-                <a asp-controller="Exams" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                    <i data-lucide="clipboard-list" class="h-4 w-4"></i> <span>Exams</span>
-                </a>
+                <!-- Desktop Menu -->
+                <div class="hidden md:flex items-center space-x-1">
+                    
+                    <!-- Dashboard -->
+                    <a asp-controller="Home" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                        <i data-lucide="layout-dashboard" class="h-4 w-4"></i> <span>Dashboard</span>
+                    </a>
 
-                <!-- Academic Dropdown -->
-                <div class="relative" id="academic-dropdown-container">
-                    <button id="academic-dropdown-btn" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2 focus:outline-none">
-                        <i data-lucide="graduation-cap" class="h-4 w-4"></i> <span>Academic</span>
-                        <i data-lucide="chevron-down" class="h-3 w-3 ml-1"></i>
-                    </button>
-                    <!-- Dropdown Menu -->
-                    <div id="academic-dropdown-menu" class="absolute left-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50 hidden border border-slate-100">
-                        <a asp-controller="Marks" asp-action="Entry" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 font-medium">Mark Entry</a>
-                        <a asp-controller="Results" asp-action="Generate" class="block px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 font-medium">Generate Results</a>
+                    <!-- Students -->
+                    <a asp-controller="Students" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
+                        <i data-lucide="users" class="h-4 w-4"></i> <span>Students</span>
+                    </a>
+
+                    <!-- Academic Dropdown -->
+                    <div class="relative dropdown-container">
+                        <button type="button" class="dropdown-btn hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2 focus:outline-none">
+                            <i data-lucide="graduation-cap" class="h-4 w-4"></i> <span>Academic</span>
+                            <i data-lucide="chevron-down" class="h-3 w-3 ml-1 opacity-70"></i>
+                        </button>
+                        <div class="dropdown-menu hidden absolute left-0 mt-1 w-60 bg-white rounded-xl shadow-xl py-2 z-50 border border-slate-100">
+                            <a asp-controller="Classes" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="layers" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Classes & Sections</div>
+                                    <div class="text-xs text-slate-400">ক্লাস ও সেকশন ব্যবস্থাপনা</div>
+                                </div>
+                            </a>
+                            <a asp-controller="Subjects" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="book-open" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Subjects</div>
+                                    <div class="text-xs text-slate-400">বিষয় ও মার্ক স্ট্রাকচার</div>
+                                </div>
+                            </a>
+                            <a asp-controller="Exams" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="clipboard-list" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Examinations</div>
+                                    <div class="text-xs text-slate-400">পরীক্ষা ও বিষয় বণ্টন</div>
+                                </div>
+                            </a>
+                            <div class="border-t border-slate-100 my-1"></div>
+                            <a asp-controller="Marks" asp-action="Entry" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="edit-3" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Mark Entry</div>
+                                    <div class="text-xs text-slate-400">নম্বর এন্ট্রি</div>
+                                </div>
+                            </a>
+                        </div>
                     </div>
+
+                    <!-- Results & Promotion Dropdown -->
+                    <div class="relative dropdown-container">
+                        <button type="button" class="dropdown-btn hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2 focus:outline-none">
+                            <i data-lucide="file-bar-chart" class="h-4 w-4"></i> <span>Results</span>
+                            <i data-lucide="chevron-down" class="h-3 w-3 ml-1 opacity-70"></i>
+                        </button>
+                        <div class="dropdown-menu hidden absolute left-0 mt-1 w-64 bg-white rounded-xl shadow-xl py-2 z-50 border border-slate-100">
+                            <a asp-controller="Results" asp-action="Generate" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="calculator" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Generate Results</div>
+                                    <div class="text-xs text-slate-400">ফলাফল তৈরি ও ক্যালকুলেশন</div>
+                                </div>
+                            </a>
+                            <a asp-controller="Promotion" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="arrow-up-circle" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Student Promotion</div>
+                                    <div class="text-xs text-slate-400">শ্রেণি প্রমোশন ও মেরিট রোল</div>
+                                </div>
+                            </a>
+                            <div class="border-t border-slate-100 my-1"></div>
+                            <a asp-controller="Results" asp-action="PublicSearch" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                <i data-lucide="search" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                <div>
+                                    <div class="font-semibold">Check Result (Public)</div>
+                                    <div class="text-xs text-slate-400">অভিভাবকদের জন্য রেজাল্ট সার্চ</div>
+                                </div>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Administration Dropdown (SuperAdmin Only) -->
+                    @if (User.IsInRole("SuperAdmin"))
+                    {
+                        <div class="relative dropdown-container">
+                            <button type="button" class="dropdown-btn hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2 focus:outline-none">
+                                <i data-lucide="shield" class="h-4 w-4"></i> <span>Administration</span>
+                                <i data-lucide="chevron-down" class="h-3 w-3 ml-1 opacity-70"></i>
+                            </button>
+                            <div class="dropdown-menu hidden absolute right-0 mt-1 w-60 bg-white rounded-xl shadow-xl py-2 z-50 border border-slate-100">
+                                <a asp-controller="Users" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                    <i data-lucide="user-cog" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                    <div>
+                                        <div class="font-semibold">User Management</div>
+                                        <div class="text-xs text-slate-400">শিক্ষক ও অপারেটর অ্যাকাউন্ট</div>
+                                    </div>
+                                </a>
+                                <a asp-controller="ActivityLog" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                    <i data-lucide="history" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                    <div>
+                                        <div class="font-semibold">Activity Log</div>
+                                        <div class="text-xs text-slate-400">সিস্টেম কার্যক্রমের ইতিহাস</div>
+                                    </div>
+                                </a>
+                                <div class="border-t border-slate-100 my-1"></div>
+                                <a asp-controller="Settings" asp-action="Index" class="flex items-center px-4 py-2.5 text-sm text-slate-700 hover:bg-slate-50 hover:text-blue-600 transition">
+                                    <i data-lucide="settings" class="h-4 w-4 mr-3 text-slate-400"></i>
+                                    <div>
+                                        <div class="font-semibold">System Settings</div>
+                                        <div class="text-xs text-slate-400">গ্রেডিং, পলিসি ও প্রতিষ্ঠান তথ্য</div>
+                                    </div>
+                                </a>
+                            </div>
+                        </div>
+                    }
                 </div>
 
-                <a asp-controller="Results" asp-action="PublicSearch" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                    <i data-lucide="search" class="h-4 w-4"></i> <span>Check Result</span>
-                </a>
+                <!-- Mobile Menu Toggle Button -->
+                <div class="flex md:hidden w-full justify-between items-center py-2">
+                    <span class="text-sm font-semibold text-white">Navigation Menu</span>
+                    <button type="button" id="mobile-menu-btn" class="text-slate-300 hover:text-white focus:outline-none">
+                        <i data-lucide="menu" class="h-6 w-6"></i>
+                    </button>
+                </div>
+            </div>
 
-                @if (User.IsInRole("SuperAdmin"))
-                {
-                    <a asp-controller="Users" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                        <i data-lucide="shield-check" class="h-4 w-4"></i> <span>Users</span>
-                    </a>
-                    <a asp-controller="ActivityLog" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                        <i data-lucide="history" class="h-4 w-4"></i> <span>Activity Log</span>
-                    </a>
-                    <a asp-controller="Promotion" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                        <i data-lucide="arrow-up-circle" class="h-4 w-4"></i> <span>Promotion</span>
-                    </a>
-                    <a asp-controller="Home" asp-action="Privacy" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
-                        <i data-lucide="shield-check" class="h-4 w-4"></i> <span>Contract Policy</span>
-                    </a>
+            <!-- Mobile Menu (Hidden by default) -->
+            <div id="mobile-menu" class="md:hidden hidden bg-slate-800 border-t border-slate-700 pb-4">
+                <div class="pt-2 space-y-1">
+                    <a asp-controller="Home" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-md text-sm font-medium">Dashboard</a>
+                    <a asp-controller="Students" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-md text-sm font-medium">Students</a>
+                    
+                    <div class="px-3 pt-2 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider">Academic</div>
+                    <a asp-controller="Classes" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Classes & Sections</a>
+                    <a asp-controller="Subjects" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Subjects</a>
+                    <a asp-controller="Exams" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Examinations</a>
+                    <a asp-controller="Marks" asp-action="Entry" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Mark Entry</a>
 
-                }
+                    <div class="px-3 pt-2 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider">Results</div>
+                    <a asp-controller="Results" asp-action="Generate" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Generate Results</a>
+                    <a asp-controller="Promotion" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Student Promotion</a>
+                    <a asp-controller="Results" asp-action="PublicSearch" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Check Result (Public)</a>
+
+                    @if (User.IsInRole("SuperAdmin"))
+                    {
+                        <div class="px-3 pt-2 pb-1 text-xs font-bold text-slate-400 uppercase tracking-wider">Administration</div>
+                        <a asp-controller="Users" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Users</a>
+                        <a asp-controller="ActivityLog" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Activity Log</a>
+                        <a asp-controller="Settings" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-6 py-2 rounded-md text-sm">Settings</a>
+                    }
+                </div>
             </div>
         </div>
     </nav>
@@ -134,7 +241,7 @@
     <!-- ========================================== -->
     <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
         <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center text-sm text-slate-500">
-            <p>&copy; @DateTime.Now.Year - Norshingpur Adarsha Dakhil Madrasah. All rights reserved.</p>
+            <p>&copy; @DateTime.Now.Year - Norsingpur Adarsha Dakhil Madrasah. All rights reserved.</p>
             <p class="mt-2 md:mt-0">Developed by <span class="font-semibold text-slate-700">Md Ezazul Haque</span></p>
         </div>
     </footer>
@@ -143,27 +250,56 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     
-    <!-- Initialize Icons & Dropdown Logic -->
+    <!-- Initialize Icons & Smart Dropdown Logic -->
     <script>
         lucide.createIcons();
 
-        // Academic Dropdown Toggle Logic
-        const academicBtn = document.getElementById('academic-dropdown-btn');
-        const academicMenu = document.getElementById('academic-dropdown-menu');
-        const academicContainer = document.getElementById('academic-dropdown-container');
-
-        if (academicBtn && academicMenu) {
-            academicBtn.addEventListener('click', function(e) {
-                e.stopPropagation();
-                academicMenu.classList.toggle('hidden');
-            });
-
-            document.addEventListener('click', function(e) {
-                if (!academicContainer.contains(e.target)) {
-                    academicMenu.classList.add('hidden');
-                }
+        // ১. মোবাইল মেনু টগল
+        const mobileBtn = document.getElementById('mobile-menu-btn');
+        const mobileMenu = document.getElementById('mobile-menu');
+        if (mobileBtn && mobileMenu) {
+            mobileBtn.addEventListener('click', function () {
+                mobileMenu.classList.toggle('hidden');
             });
         }
+
+        // ২. স্মার্ট ড্রপডাউন মেনু লজিক (সব ড্রপডাউন একসাথে হ্যান্ডেল করবে)
+        const dropdownBtns = document.querySelectorAll('.dropdown-btn');
+        
+        dropdownBtns.forEach(btn => {
+            btn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                const container = this.closest('.dropdown-container');
+                const menu = container.querySelector('.dropdown-menu');
+                const isOpen = !menu.classList.contains('hidden');
+
+                // অন্য সব খোলা ড্রপডাউন বন্ধ করে দাও
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+                document.querySelectorAll('.dropdown-btn').forEach(b => b.classList.remove('bg-slate-700', 'text-white'));
+
+                // যদি আগে বন্ধ থাকে, তবে এই মেনুটি খুলে দাও
+                if (!isOpen) {
+                    menu.classList.remove('hidden');
+                    this.classList.add('bg-slate-700', 'text-white');
+                }
+            });
+        });
+
+        // ৩. বাইরে কোথাও ক্লিক করলে সব ড্রপডাউন বন্ধ হবে
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('.dropdown-container')) {
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+                document.querySelectorAll('.dropdown-btn').forEach(b => b.classList.remove('bg-slate-700', 'text-white'));
+            }
+        });
+
+        // ৪. Esc কী চাপলে ড্রপডাউন বন্ধ হবে
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
+                document.querySelectorAll('.dropdown-btn').forEach(b => b.classList.remove('bg-slate-700', 'text-white'));
+            }
+        });
     </script>
     
     @await RenderSectionAsync("Scripts", required: false)
