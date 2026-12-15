@@ -258,7 +258,10 @@ namespace NADRMS.Controllers
                 FinalGrade = examResult.FinalGrade,
                 ResultStatus = examResult.IsPassed ? "PASSED" : "FAILED",
                 MeritPosition = examResult.MeritPosition,
-                Subjects = examResult.ExamResultDetails.Select(erd => new TranscriptDetailViewModel
+
+                Subjects = examResult.ExamResultDetails
+                .OrderBy(erd => erd.Subject != null ? erd.Subject.SubjectOrder : 0)
+                .Select(erd => new TranscriptDetailViewModel
                 {
                     SubjectName = erd.Subject?.SubjectName ?? "",
                     FullMarks = erd.FullMarks,

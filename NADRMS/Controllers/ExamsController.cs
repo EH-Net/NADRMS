@@ -207,6 +207,73 @@ namespace NADRMS.Controllers
             return RedirectToAction(nameof(ManageSubjects), new { id = ExamId });
         }
 
+        [HttpGet]
+        public async Task<JsonResult> GetSubjectsByClassForExam(int classId, int examId)
+        {
+            var subjects = await _context.Subjects
+                .Where(s => s.ClassId == classId)
+                .Select(s => new { id = s.Id, name = s.SubjectName })
+                .ToListAsync();
+
+            var assignedSubjectIds = await _context.ExamSubjects
+                .Where(es => es.ExamId == examId && es.ClassId == classId)
+                .Select(es => es.SubjectId)
+                .ToListAsync();
+
+            // যে সাবজেক্টগুলো আগেই এসাইন করা আছে, সেগুলোকে চিহ্নিত করা
+            var result = subjects.Select(s => new
+            {
+                id = s.id,
+                name = s.name,
+                isAssigned = assignedSubjectIds.Contains(s.id)
+            }).ToList();
+
+            return Json(result);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignBulkSubjects(int ExamId, int ClassId, List<int> SubjectIds)
+        {
+            if (SubjectIds == null || !SubjectIds.Any())
+            {
+                TempData["Error"] = "Please select at least one subject.";
+                return RedirectToAction(nameof(ManageSubjects), new { id = ExamId });
+            }
+
+            var existingSubjectIds = await _context.ExamSubjects
+                .Where(es => es.ExamId == ExamId && es.ClassId == ClassId)
+                .Select(es => es.SubjectId)
+                .ToListAsync();
+
+            var newExamSubjects = new List<ExamSubject>();
+
+            foreach (var subjectId in SubjectIds)
+            {
+                if (!existingSubjectIds.Contains(subjectId))
+                {
+                    newExamSubjects.Add(new ExamSubject
+                    {
+                        ExamId = ExamId,
+                        ClassId = ClassId,
+                        SubjectId = subjectId
+                    });
+                }
+            }
+
+            if (newExamSubjects.Any())
+            {
+                _context.ExamSubjects.AddRange(newExamSubjects);
+                await _context.SaveChangesAsync();
+                TempData["Success"] = $"{newExamSubjects.Count} subjects assigned successfully!";
+            }
+            else
+            {
+                TempData["Error"] = "Selected subjects are already assigned.";
+            }
+
+            return RedirectToAction(nameof(ManageSubjects), new { id = ExamId });
+        }
         // POST: Exams/RemoveSubject
         [HttpPost]
         [ValidateAntiForgeryToken]

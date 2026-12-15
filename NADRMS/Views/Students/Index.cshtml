@@ -74,6 +74,7 @@
     <table class="min-w-full leading-normal">
         <thead>
             <tr class="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
+                <th class="py-3 px-6 text-center w-12">SL</th>
                 <th class="py-3 px-6 text-left">Roll</th>
                 <th class="py-3 px-6 text-left">Name</th>
                 <th class="py-3 px-6 text-left">Class</th>
@@ -89,9 +90,14 @@
                     <td colspan="6" class="py-4 px-6 text-center text-gray-500">No students found matching your criteria.</td>
                 </tr>
             }
+            @{
+                var index = 0;
+            }
             @foreach (var item in Model)
             {
+                index++;
                 <tr class="border-b border-gray-200 hover:bg-gray-100">
+                    <td class="py-3 px-6 text-center font-medium">@index</td>
                     <td class="py-3 px-6 text-left whitespace-nowrap font-medium">@item.Roll</td>
                     <td class="py-3 px-6 text-left">@item.Name</td>
                     <td class="py-3 px-6 text-left">@(item.Class?.ClassName)</td>
