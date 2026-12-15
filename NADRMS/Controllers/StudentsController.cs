@@ -14,66 +14,61 @@ namespace NADRMS.Controllers
         private readonly ApplicationDbContext _context;
         private readonly IActivityLogService _logService;
 
-
-        public StudentsController(ApplicationDbContext context,IActivityLogService logService)
+        public StudentsController(ApplicationDbContext context, IActivityLogService logService)
         {
             _context = context;
             _logService = logService;
         }
 
-        
         // GET: Students (With Search Filter)
         public async Task<IActionResult> Index(int? classId, int? sectionId, string session, string roll, string name)
         {
-            // ড্রপডাউনের জন্য ডেটা পাঠানো হচ্ছে
-            ViewBag.ClassList = new SelectList(await _context.Classes.ToListAsync(), "Id", "ClassName", classId);
+            // ক্লাসগুলো ClassOrder অনুযায়ী সাজানো
+            var orderedClasses = await _context.Classes
+                .OrderBy(c => c.ClassOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
 
-            // ক্লাস সিলেক্ট করা থাকলে সেই ক্লাসের সেকশন লোড হবে
+            ViewBag.ClassList = new SelectList(orderedClasses, "Id", "ClassName", classId);
+
             if (classId.HasValue)
             {
-                ViewBag.SectionList = new SelectList(await _context.Sections.Where(s => s.ClassId == classId).ToListAsync(), "Id", "SectionName", sectionId);
+                ViewBag.SectionList = new SelectList(
+                    await _context.Sections.Where(s => s.ClassId == classId).ToListAsync(),
+                    "Id", "SectionName", sectionId);
             }
             else
             {
                 ViewBag.SectionList = new SelectList(new List<Section>(), "Id", "SectionName");
             }
 
-            // সেশন লিস্ট (ডেটাবেস থেকে ইউনিক সেশন বের করা)
-            ViewBag.SessionList = new SelectList(await _context.Students.Select(s => s.Session).Distinct().ToListAsync(), session);
+            ViewBag.SessionList = new SelectList(
+                await _context.Students.Select(s => s.Session).Distinct().ToListAsync(), session);
 
-            // কুয়েরি তৈরি
-            var query = _context.Students.Include(s => s.Class).Include(s => s.Section).AsQueryable();
+            var query = _context.Students
+                .Include(s => s.Class)
+                .Include(s => s.Section)
+                .AsQueryable();
 
-            // ফিল্টারিং লজিক
             if (classId.HasValue && classId > 0)
-            {
                 query = query.Where(s => s.ClassId == classId);
-            }
 
             if (sectionId.HasValue && sectionId > 0)
-            {
                 query = query.Where(s => s.SectionId == sectionId);
-            }
 
             if (!string.IsNullOrEmpty(session))
-            {
                 query = query.Where(s => s.Session == session);
-            }
 
             if (!string.IsNullOrEmpty(roll))
-            {
-                query = query.Where(s => s.Roll.Contains(roll)); // আংশিক রোল সার্চ
-            }
+                query = query.Where(s => s.Roll.Contains(roll));
 
             if (!string.IsNullOrEmpty(name))
-            {
-                query = query.Where(s => s.Name.Contains(name)); // আংশিক নাম সার্চ
-            }
+                query = query.Where(s => s.Name.Contains(name));
 
-            // রোল অনুযায়ী অ্যাসেন্ডিং অর্ডারে সাজানো
             var studentsList = await query.ToListAsync();
             var students = studentsList
-                .OrderBy(s => {
+                .OrderBy(s =>
+                {
                     int rollNumber;
                     return int.TryParse(s.Roll, out rollNumber) ? rollNumber : int.MaxValue;
                 })
@@ -97,7 +92,6 @@ namespace NADRMS.Controllers
         {
             if (ModelState.IsValid)
             {
-                // Check for duplicate roll in same class, section and session
                 var existingStudent = await _context.Students.AnyAsync(s =>
                     s.ClassId == model.ClassId &&
                     s.SectionId == model.SectionId &&
@@ -114,17 +108,17 @@ namespace NADRMS.Controllers
                 var student = new Student
                 {
                     Name = model.Name,
+                    FatherName = model.FatherName,
+                    MotherName = model.MotherName,
                     ClassId = model.ClassId,
                     SectionId = model.SectionId,
                     Roll = model.Roll,
                     Session = model.Session,
                     Group = model.Group,
-                    // Audit Trail Data
                     CreatedBy = User.Identity?.Name,
                     CreatedAt = DateTime.Now
-
                 };
-               
+
                 _context.Add(student);
                 await _context.SaveChangesAsync();
                 await _logService.LogAsync("Create", $"Created student {student.Name} (Roll: {student.Roll})");
@@ -148,6 +142,8 @@ namespace NADRMS.Controllers
             {
                 Id = student.Id,
                 Name = student.Name,
+                FatherName = student.FatherName,
+                MotherName = student.MotherName,
                 ClassId = student.ClassId,
                 SectionId = student.SectionId,
                 Roll = student.Roll,
@@ -173,7 +169,6 @@ namespace NADRMS.Controllers
                     var student = await _context.Students.FindAsync(id);
                     if (student == null) return NotFound();
 
-                    // Check for duplicate roll (excluding current student)
                     var existingStudent = await _context.Students.AnyAsync(s =>
                         s.Id != id &&
                         s.ClassId == model.ClassId &&
@@ -188,13 +183,16 @@ namespace NADRMS.Controllers
                         return View(model);
                     }
 
+                    // সব ফিল্ড আপডেট করা (পিতা-মাতার নামসহ)
                     student.Name = model.Name;
+                    student.FatherName = model.FatherName;
+                    student.MotherName = model.MotherName;
                     student.ClassId = model.ClassId;
                     student.SectionId = model.SectionId;
                     student.Roll = model.Roll;
                     student.Session = model.Session;
                     student.Group = model.Group;
-                    // Audit Trail Data
+
                     student.UpdatedBy = User.Identity?.Name;
                     student.UpdatedAt = DateTime.Now;
 
@@ -213,6 +211,35 @@ namespace NADRMS.Controllers
 
             PopulateDropDowns(model);
             return View(model);
+        }
+
+        // POST: Students/BulkDelete
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> BulkDelete(List<int> studentIds)
+        {
+            if (studentIds == null || !studentIds.Any())
+            {
+                TempData["Error"] = "ডিলিট করার জন্য কোনো শিক্ষার্থী সিলেক্ট করা হয়নি।";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var students = await _context.Students
+                .Where(s => studentIds.Contains(s.Id))
+                .ToListAsync();
+
+            if (!students.Any())
+            {
+                TempData["Error"] = "নির্বাচিত শিক্ষার্থীরা পাওয়া যায়নি।";
+                return RedirectToAction(nameof(Index));
+            }
+
+            _context.Students.RemoveRange(students);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = $"{students.Count} জন শিক্ষার্থী সফলভাবে ডিলিট করা হয়েছে।";
+
+            return RedirectToAction(nameof(Index));
         }
 
         // GET: Students/Delete/5
@@ -251,17 +278,18 @@ namespace NADRMS.Controllers
             return _context.Students.Any(e => e.Id == id);
         }
 
-        // Helper method to load Dropdowns
+        // Helper method to load Dropdowns (ClassList ClassOrder অনুযায়ী)
         private void PopulateDropDowns(StudentViewModel model)
         {
             model.ClassList = _context.Classes
+                .OrderBy(c => c.ClassOrder)
+                .ThenBy(c => c.Id)
                 .Select(c => new SelectListItem
                 {
                     Value = c.Id.ToString(),
                     Text = c.ClassName
                 }).ToList();
 
-            // If Class is selected, load its Sections
             if (model.ClassId > 0)
             {
                 model.SectionList = _context.Sections

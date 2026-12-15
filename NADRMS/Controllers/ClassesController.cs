@@ -7,7 +7,7 @@ using NADRMS.Services;
 
 namespace NADRMS.Controllers
 {
-    [Authorize(Roles = "SuperAdmin")] // শুধুমাত্র সুপার অ্যাডমিন ক্লাস তৈরি করতে পারবেন
+    [Authorize(Roles = "SuperAdmin")]
     public class ClassesController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -19,11 +19,15 @@ namespace NADRMS.Controllers
             _logService = logService;
         }
 
-        // GET: Classes
+          // GET: Classes (সিরিয়াল অনুযায়ী সাজানো)
         public async Task<IActionResult> Index()
         {
-            // ক্লাসের সাথে সেকশনগুলোও লোড করা হচ্ছে
-            var classes = await _context.Classes.Include(c => c.Sections).ToListAsync();
+            var classes = await _context.Classes
+                .Include(c => c.Sections)
+                .OrderBy(c => c.ClassOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+
             return View(classes);
         }
 
@@ -33,7 +37,6 @@ namespace NADRMS.Controllers
             return View();
         }
 
-        // POST: Classes/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(Classes model)
@@ -57,7 +60,7 @@ namespace NADRMS.Controllers
             return View(model);
         }
 
-        // GET: Classes/AddSection/5 (নির্দিষ্ট ক্লাসে সেকশন যোগ করা)
+        // GET: Classes/AddSection/5
         public async Task<IActionResult> AddSection(int? id)
         {
             if (id == null) return NotFound();
@@ -93,5 +96,63 @@ namespace NADRMS.Controllers
             TempData["Success"] = "Section added successfully!";
             return RedirectToAction(nameof(Index));
         }
+        // GET: Classes/Edit/5
+        public async Task<IActionResult> Edit(int? id)
+        {
+            if (id == null) return NotFound();
+
+            var classObj = await _context.Classes.FindAsync(id);
+            if (classObj == null) return NotFound();
+
+            return View(classObj);
+        }
+
+        // POST: Classes/Edit/5
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(int id, Classes model)
+        {
+            if (id != model.Id) return NotFound();
+
+            if (ModelState.IsValid)
+            {
+                try
+                {
+                    var existingClass = await _context.Classes
+                        .AnyAsync(c => c.Id != id && c.ClassName == model.ClassName);
+
+                    if (existingClass)
+                    {
+                        ModelState.AddModelError("ClassName", "এই নামে ইতিমধ্যে একটি ক্লাস আছে।");
+                        return View(model);
+                    }
+
+                    var classObj = await _context.Classes.FindAsync(id);
+                    if (classObj == null) return NotFound();
+
+                    classObj.ClassName = model.ClassName;
+                    classObj.ClassOrder = model.ClassOrder;
+
+                    _context.Update(classObj);
+                    await _context.SaveChangesAsync();
+
+                    await _logService.LogAsync("Update", $"Updated class: {classObj.ClassName} (Order: {classObj.ClassOrder})");
+                    TempData["Success"] = "Class updated successfully!";
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    if (!ClassExists(model.Id)) return NotFound();
+                    else throw;
+                }
+                return RedirectToAction(nameof(Index));
+            }
+            return View(model);
+        }
+
+        private bool ClassExists(int id)
+        {
+            return _context.Classes.Any(e => e.Id == id);
+        }
+       
     }
 }

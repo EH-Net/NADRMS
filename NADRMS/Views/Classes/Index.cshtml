@@ -18,15 +18,30 @@
     </div>
 }
 
+@if (TempData["Error"] != null)
+{
+    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        @TempData["Error"]
+    </div>
+}
+
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
     @foreach (var item in Model)
     {
         <div class="bg-white rounded-lg shadow-md border border-gray-200 overflow-hidden">
             <div class="bg-gray-50 px-4 py-3 border-b border-gray-200 flex justify-between items-center">
-                <h3 class="text-lg font-bold text-gray-800">@item.ClassName</h3>
-                <a asp-action="AddSection" asp-route-id="@item.Id" class="text-sm bg-green-100 text-green-700 hover:bg-green-200 px-2 py-1 rounded font-semibold transition">
-                    + Add Section
-                </a>
+                <div>
+                    <h3 class="text-lg font-bold text-gray-800">@item.ClassName</h3>
+                    <span class="text-xs text-gray-400">Order: @item.ClassOrder</span>
+                </div>
+                <div class="flex space-x-2">
+                    <a asp-action="Edit" asp-route-id="@item.Id" class="text-sm bg-yellow-100 text-yellow-700 hover:bg-yellow-200 px-2 py-1 rounded font-semibold transition">
+                        Edit
+                    </a>
+                    <a asp-action="AddSection" asp-route-id="@item.Id" class="text-sm bg-green-100 text-green-700 hover:bg-green-200 px-2 py-1 rounded font-semibold transition">
+                        + Add Section
+                    </a>
+                </div>
             </div>
             <div class="p-4">
                 <h4 class="text-sm font-semibold text-gray-500 mb-2 uppercase">Sections:</h4>

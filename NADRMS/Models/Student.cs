@@ -9,6 +9,13 @@ namespace NADRMS.Models
         [Required(ErrorMessage = "Student name is required.")]
         [StringLength(100)]
         public string Name { get; set; } = string.Empty;
+        [StringLength(100)]
+        [Display(Name = "Father's Name")]
+        public string? FatherName { get; set; }
+
+        [StringLength(100)]
+        [Display(Name = "Mother's Name")]
+        public string? MotherName { get; set; }
 
         [Required]
         public int ClassId { get; set; }

@@ -9,6 +9,7 @@ namespace NADRMS.Models
         [Required(ErrorMessage = "Class name is required.")]
         [StringLength(50)]
         public string ClassName { get; set; } = string.Empty; // e.g., Class 6, Class 7
+        public int ClassOrder { get; set; } = 0;
 
         // Navigation Properties
         public ICollection<Student> Students { get; set; } = new List<Student>();

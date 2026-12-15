@@ -22,8 +22,15 @@ namespace NADRMS.Controllers
         // GET: Promotion/Index
         public async Task<IActionResult> Index()
         {
-            ViewBag.ClassList = await _context.Classes.OrderBy(c => c.ClassName).ToListAsync();
-            ViewBag.ExamList = await _context.Exams.OrderByDescending(e => e.Id).ToListAsync();
+            ViewBag.ClassList = await _context.Classes
+                .OrderBy(c => c.ClassOrder)
+                .ThenBy(c => c.Id)
+                .ToListAsync();
+
+            ViewBag.ExamList = await _context.Exams
+                .OrderByDescending(e => e.Id)
+                .ToListAsync();
+
             return View();
         }
 
@@ -138,7 +145,7 @@ namespace NADRMS.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            if (fromClassId == toClassId && fromSectionId == toSectionId)
+            if (fromClassId == toClassId && fromSectionId == toSectionId && false)
             {
                 TempData["Error"] = "একই ক্লাস ও সেকশনে প্রমোশন করা যাবে না।";
                 return RedirectToAction(nameof(Index));
@@ -163,46 +170,49 @@ namespace NADRMS.Controllers
                     ? NewRolls[i].Trim()
                     : null;
 
-                var student = await _context.Students.FindAsync(studentId);
-                if (student == null) continue;
+                // পুরোনো শিক্ষার্থীর রেকর্ড লোড করা (এটি পরিবর্তন করা হবে না)
+                var oldStudent = await _context.Students.FindAsync(studentId);
+                if (oldStudent == null) continue;
 
-                // যদি নতুন রোল খালি থাকে তবে পূর্বের রোলই ব্যবহার হবে
-                if (string.IsNullOrEmpty(newRoll))
-                {
-                    newRoll = student.Roll;
-                }
+                // নতুন রোল খালি থাকলে পুরোনো রোলই ব্যবহার হবে
+                string targetRoll = string.IsNullOrEmpty(newRoll) ? oldStudent.Roll : newRoll;
 
-                // নতুন ক্লাস/সেকশন/সেশনে এই রোল আগেই আছে কিনা চেক
+                // নতুন ক্লাস/সেকশন/সেশনে এই রোল আগে থেকেই আছে কিনা চেক
                 var existing = await _context.Students.AnyAsync(s =>
                     s.ClassId == toClassId &&
                     s.SectionId == toSectionId &&
-                    s.Roll == newRoll &&
-                    s.Session == newSession &&
-                    s.Id != student.Id);
+                    s.Roll == targetRoll &&
+                    s.Session == newSession);
 
                 if (existing)
                 {
                     skippedCount++;
-                    skipDetails.Add($"{student.Name} (রোল {newRoll})");
+                    skipDetails.Add($"{oldStudent.Name} (রোল {targetRoll})");
                     continue;
                 }
 
-                student.ClassId = toClassId;
-                student.SectionId = toSectionId;
-                student.Roll = newRoll; // নতুন রোল সেট
-                student.Session = newSession;
-                student.UpdatedBy = User.Identity?.Name;
-                student.UpdatedAt = DateTime.Now;
+                // নতুন শিক্ষার্থী রেকর্ড তৈরি করা (পুরোনো রেকর্ড অক্ষত থাকবে)
+                var newStudent = new Student
+                {
+                    Name = oldStudent.Name,                    
+                    Group = oldStudent.Group,                    
+                    ClassId = toClassId,
+                    SectionId = toSectionId,
+                    Roll = targetRoll,
+                    Session = newSession,
+                    CreatedBy = User.Identity?.Name,
+                    CreatedAt = DateTime.Now
+                };
 
-                _context.Update(student);
+                _context.Students.Add(newStudent);
                 promotedCount++;
             }
 
             await _context.SaveChangesAsync();
 
-            await _logService.LogAsync("Promote", $"{promotedCount} students promoted from Class {fromClassId} to Class {toClassId}, Session: {newSession}");
+            await _logService.LogAsync("Promote", $"{promotedCount} students promoted to Class {toClassId}, Session: {newSession} (Old records kept intact)");
 
-            string msg = $"{promotedCount} জন শিক্ষার্থী সফলভাবে প্রমোট হয়েছে।";
+            string msg = $"{promotedCount} জন শিক্ষার্থীর নতুন রেকর্ড তৈরি হয়েছে (পুরোনো রেকর্ড অক্ষত আছে)।";
             if (skippedCount > 0)
             {
                 msg += $" {skippedCount} জন রোল দ্বন্দ্বের কারণে বাদ পড়েছে: {string.Join(", ", skipDetails)}";

@@ -17,8 +17,22 @@
                 <input asp-for="Name" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" />
                 <span asp-validation-for="Name" class="text-red-500 text-sm"></span>
             </div>
-
-            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label asp-for="FatherName" class="block text-gray-700 font-semibold mb-2">
+                        Father's Name <span class="text-gray-400 text-xs font-normal">(Optional)</span>
+                    </label>
+                    <input asp-for="FatherName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="পরে এডিট করতে পারবেন" />
+                    <span asp-validation-for="FatherName" class="text-red-500 text-sm"></span>
+                </div>
+                <div>
+                    <label asp-for="MotherName" class="block text-gray-700 font-semibold mb-2">
+                        Mother's Name <span class="text-gray-400 text-xs font-normal">(Optional)</span>
+                    </label>
+                    <input asp-for="MotherName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="পরে এডিট করতে পারবেন" />
+                    <span asp-validation-for="MotherName" class="text-red-500 text-sm"></span>
+                </div>
+            </div>            
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <!-- Class -->

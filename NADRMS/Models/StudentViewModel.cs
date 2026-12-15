@@ -12,6 +12,16 @@ namespace NADRMS.Models
         [Display(Name = "Student Name")]
         public string Name { get; set; } = string.Empty;
 
+        // ঐচ্ছিক
+        [StringLength(100)]
+        [Display(Name = "Father's Name")]
+        public string? FatherName { get; set; }
+
+        // ঐচ্ছিক
+        [StringLength(100)]
+        [Display(Name = "Mother's Name")]
+        public string? MotherName { get; set; }
+
         [Required(ErrorMessage = "Please select a Class.")]
         [Display(Name = "Class")]
         public int ClassId { get; set; }
