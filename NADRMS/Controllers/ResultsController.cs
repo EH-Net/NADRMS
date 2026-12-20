@@ -327,5 +327,206 @@ namespace NADRMS.Controllers
             ViewBag.TotalFailed = results.Count(r => !r.IsPassed);
             return View(results);
         }
+       
+        
+        // GET: Results/TabulationSheet
+        public async Task<IActionResult> TabulationSheet(int? examId, int? classId, int? sectionId)
+        {
+            if (examId == null || classId == null || sectionId == null)
+            {
+                return RedirectToAction(nameof(Generate));
+            }
+
+            var exam = await _context.Exams.FindAsync(examId);
+            var cls = await _context.Classes.FindAsync(classId);
+            var sec = await _context.Sections.FindAsync(sectionId);
+            if (exam == null || cls == null || sec == null) return NotFound();
+
+            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+
+            // ১. পরীক্ষার সাথে যুক্ত সাবজেক্টগুলো (SubjectOrder অনুযায়ী)
+            var examSubjects = await _context.ExamSubjects
+                .Include(es => es.Subject)
+                .Where(es => es.ExamId == examId && es.ClassId == classId)
+                .ToListAsync();
+
+            var orderedSubjects = examSubjects
+                .Select(es => es.Subject)
+                .Where(s => s != null)
+                .OrderBy(s => s!.SubjectOrder)
+                .ThenBy(s => s!.Id)
+                .ToList();
+
+            // ২. শিক্ষার্থীদের তালিকা (রোল অনুযায়ী)
+            var studentsList = await _context.Students
+                .Where(s => s.ClassId == classId && s.SectionId == sectionId && s.Session == exam.Session)
+                .ToListAsync();
+
+            var students = studentsList
+                .OrderBy(s => {
+                    int r;
+                    return int.TryParse(s.Roll, out r) ? r : int.MaxValue;
+                })
+                .ToList();
+
+            var studentIds = students.Select(s => s.Id).ToList();
+
+            // ৩. রেজাল্ট ডেটা লোড
+            var results = await _context.ExamResults
+                .Include(er => er.ExamResultDetails)
+                .Where(er => er.ExamId == examId && studentIds.Contains(er.StudentId))
+                .ToListAsync();
+
+            // ৪. নম্বর এন্ট্রির ডেটা লোড
+            var marks = await _context.Marks
+                .Where(m => m.ExamId == examId && studentIds.Contains(m.StudentId))
+                .ToListAsync();
+
+            var model = new TabulationSheetViewModel
+            {
+                MadrasahNameEn = string.IsNullOrWhiteSpace(setting?.MadrasahNameEn) ? "Norsingpur Adarsha Dakhil Madrasa" : setting!.MadrasahNameEn,
+                MadrasahNameBn = string.IsNullOrWhiteSpace(setting?.MadrasahNameBn) ? "নরসিংহপুর আদর্শ দাখিল মাদ্রাসা" : setting!.MadrasahNameBn,
+                ExamName = exam.ExamName,
+                Session = exam.Session,
+                ClassName = cls.ClassName,
+                SectionName = sec.SectionName,
+                PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
+                TotalStudents = students.Count
+            };
+
+            // সাবজেক্ট কলাম তৈরি
+            foreach (var sub in orderedSubjects)
+            {
+                decimal fullMark = 0;
+                if (sub!.WrittenOnly) fullMark += sub.WrittenFullMark;
+                else fullMark += (sub.CQFullMark + sub.MCQFullMark);
+                if (sub.IsPractical) fullMark += sub.PracticalFullMark;
+
+                model.Subjects.Add(new TabulationSubjectColumn
+                {
+                    SubjectId = sub.Id,                  
+                    SubjectName = sub.SubjectName,
+                    FullMarks = fullMark,
+                    WrittenOnly = sub.WrittenOnly,
+                    IsPractical = sub.IsPractical,
+                    // নতুন যোগ করুন
+                    WrittenFullMark = sub.WrittenFullMark,
+                    CQFullMark = sub.CQFullMark,
+                    MCQFullMark = sub.MCQFullMark,
+                    PracticalFullMark = sub.PracticalFullMark
+                });
+            }
+
+            // প্রতিটি শিক্ষার্থীর রো তৈরি
+            foreach (var student in students)
+            {
+                var res = results.FirstOrDefault(r => r.StudentId == student.Id);
+                var studentMarks = marks.Where(m => m.StudentId == student.Id).ToList();
+
+                var row = new TabulationStudentRow
+                {
+                    StudentId = student.Id,
+                    Roll = student.Roll,
+                    StudentName = student.Name,
+                    MeritPosition = res?.MeritPosition ?? 0,
+                    IsPassed = res?.IsPassed ?? false,
+                    TotalMarks = res?.TotalMarks ?? 0,
+                    FullMarks = res?.FullMarks ?? model.Subjects.Sum(s => s.FullMarks),
+                    GPA = res?.GPA ?? 0,
+                    FinalGrade = res?.FinalGrade ?? "F",
+                    FailedSubjectCount = res?.ExamResultDetails != null
+                        ? res.ExamResultDetails.Count(d => !d.IsPassed)
+                        : 0
+                };
+
+                bool hasAnyMark = studentMarks.Any();
+                row.HasAnyMark = hasAnyMark;
+
+                foreach (var subCol in model.Subjects)
+                {
+                    var detail = res?.ExamResultDetails?.FirstOrDefault(d => d.SubjectId == subCol.SubjectId);
+                    var mark = studentMarks.FirstOrDefault(m => m.SubjectId == subCol.SubjectId);
+
+                    decimal? writtenOrCq = null;
+                    decimal? mcq = null;
+                    decimal? practical = null;
+                    decimal total = 0;
+
+                    if (mark != null)
+                    {
+                        if (subCol.WrittenOnly)
+                        {
+                            writtenOrCq = mark.WrittenMark;
+                        }
+                        else
+                        {
+                            writtenOrCq = mark.CQMark;
+                            mcq = mark.MCQMark;
+                        }
+
+                        if (subCol.IsPractical)
+                            practical = mark.PracticalMark;
+
+                        total = mark.TotalMarks;
+                    }
+
+                    row.SubjectMarks.Add(new TabulationSubjectMark
+                    {
+                        SubjectId = subCol.SubjectId,
+                        WrittenOrCQ = writtenOrCq,
+                        MCQ = mcq,
+                        Practical = practical,
+                        Total = total,
+                        GradePoint = detail?.GradePoint ?? 0,
+                        LetterGrade = detail?.LetterGrade ?? "-",
+                        IsPassed = detail?.IsPassed ?? false
+                    });
+                }
+
+                if (row.HasAnyMark) model.Appeared++;
+                else model.Absent++;
+
+                if (row.IsPassed)
+                {
+                    model.PassedAll++;
+                }
+                else if (row.HasAnyMark)
+                {
+                    if (row.FailedSubjectCount == 1) model.FailedOneSubject++;
+                    else if (row.FailedSubjectCount > 1) model.FailedMultipleSubjects++;
+                }
+
+                if (row.HasAnyMark)
+                {
+                    switch (row.FinalGrade)
+                    {
+                        case "A+": model.GpaAPlus++; break;
+                        case "A": model.GpaA++; break;
+                        case "A-": model.GpaAMinus++; break;
+                        case "B": model.GpaB++; break;
+                        case "C": model.GpaC++; break;
+                        case "D": model.GpaD++; break;
+                        default: model.GpaF++; break;
+                    }
+                }
+
+                model.Rows.Add(row);
+            }
+
+            // মেধাক্রম অনুযায়ী সাজানো (পাসকৃত আগে, তারপর মেধাক্রম, তারপর রোল)
+            model.Rows = model.Rows
+                .OrderByDescending(r => r.IsPassed)
+                .ThenBy(r => r.MeritPosition == 0 ? 99999 : r.MeritPosition)
+                .ThenBy(r => {
+                    int rn;
+                    return int.TryParse(r.Roll, out rn) ? rn : int.MaxValue;
+                })
+                .ToList();
+
+            if (model.Appeared > 0)
+                model.PassPercentage = Math.Round((decimal)model.PassedAll * 100 / model.Appeared, 2);
+
+            return View(model);
+        }
     }
 }
