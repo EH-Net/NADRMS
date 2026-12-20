@@ -21,6 +21,10 @@ namespace NADRMS.Models
         public string ResultStatus { get; set; } = string.Empty; // PASSED / FAILED
         public int MeritPosition { get; set; }        
         public int FailedSubjectCount { get; set; }
+        public string MadrasahNameEn { get; set; } = "Norshingpur Adarsha Dakhil Madrasah";
+        public string MadrasahNameBn { get; set; } = "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
+        public string PublishDateText { get; set; } = string.Empty;
+        public string ControllerName { get; set; } = string.Empty;
 
         public List<TranscriptDetailViewModel> Subjects { get; set; } = new List<TranscriptDetailViewModel>();
     }

@@ -206,8 +206,14 @@ namespace NADRMS.Controllers
 
             if (examResult == null) return NotFound("Result not found.");
 
+            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+
             var model = new TranscriptViewModel
             {
+                MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah",
+                MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
+                PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
+                ControllerName = setting?.ControllerName ?? "Controller of Examinations",
                 StudentName = examResult.Student?.Name ?? "",
                 FatherName = string.IsNullOrWhiteSpace(examResult.Student?.FatherName) ? "N/A" : examResult.Student.FatherName,
                 MotherName = string.IsNullOrWhiteSpace(examResult.Student?.MotherName) ? "N/A" : examResult.Student.MotherName,
@@ -259,9 +265,14 @@ namespace NADRMS.Controllers
                 TempData["Error"] = "No results found to download.";
                 return RedirectToAction(nameof(Index), new { examId, classId, sectionId });
             }
+            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
 
             var transcripts = results.Select(examResult => new TranscriptViewModel
             {
+                MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah",
+                MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
+                PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
+                ControllerName = setting?.ControllerName ?? "Controller of Examinations",
                 StudentName = examResult.Student?.Name ?? "",
                 FatherName = string.IsNullOrWhiteSpace(examResult.Student?.FatherName) ? "N/A" : examResult.Student.FatherName,
                 MotherName = string.IsNullOrWhiteSpace(examResult.Student?.MotherName) ? "N/A" : examResult.Student.MotherName,
@@ -319,6 +330,10 @@ namespace NADRMS.Controllers
                 .ThenByDescending(er => er.GPA)
                 .ToListAsync();
 
+            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+            ViewBag.MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah";
+            ViewBag.MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
+            ViewBag.SuperintendentName = setting?.SuperintendentName ?? "Superintendent";
             ViewBag.ExamName = await _context.Exams.Where(e => e.Id == examId).Select(e => e.ExamName).FirstOrDefaultAsync();
             ViewBag.ClassName = await _context.Classes.Where(c => c.Id == classId).Select(c => c.ClassName).FirstOrDefaultAsync();
             ViewBag.SectionName = await _context.Sections.Where(s => s.Id == sectionId).Select(s => s.SectionName).FirstOrDefaultAsync();

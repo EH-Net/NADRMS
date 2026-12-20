@@ -11,8 +11,7 @@
                
         <!-- Text Info -->
         <div>
-            <h1 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 uppercase tracking-tight whitespace-nowrap">Norshingpur Adarsha Dakhil Madrasah</h1>
-            <!-- Logo -->
+            <h1 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 uppercase tracking-tight whitespace-nowrap">@Model.MadrasahNameEn.ToUpper()</h1>            <!-- Logo -->
             <div class="mb-3 mt-2">
                 <img src="~/images/logo.png" alt="Madrasa Logo" class="h-20 w-20 md:h-24 md:w-24 object-contain mx-auto" />
             </div>
@@ -93,10 +92,10 @@
     <!-- Footer Signature Area -->
     <div class="flex justify-between items-end mt-16 pt-8 text-sm">
         <div class="text-center">
-            <div class="pt-1">Date of Publication of Results : 23 December 2026 </div>
+            <div class="pt-1">Date of Publication of Results : @Model.PublishDateText</div>
         </div>
         <div class="text-center">
-            <div class="w-48 pt-1"> MD. MORTUJ ALI </div>
+            <div class="w-48 pt-1 mx-auto">@Model.ControllerName</div>
             <div class="border-t border-black w-48 pt-1">Controller of Examinations</div>
         </div>
     </div>             

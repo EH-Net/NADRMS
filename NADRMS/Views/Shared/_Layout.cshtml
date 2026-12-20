@@ -1,4 +1,12 @@
-﻿<!DOCTYPE html>
+﻿@using NADRMS.Data
+@using Microsoft.EntityFrameworkCore
+@inject ApplicationDbContext _layoutContext
+@{
+    var sysSetting = _layoutContext.SystemSettings.FirstOrDefault();
+    string institutionName = sysSetting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah";
+    string institutionNameBn = sysSetting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
+}
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -31,27 +39,25 @@
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
                 
-                <!-- বাম দিকে: লোগো এবং প্রতিষ্ঠানের নাম -->
                 <a asp-controller="Home" asp-action="Index" class="flex items-center space-x-3">
                     <div class="bg-white p-1 rounded-full shadow-sm border border-slate-100">
                         <img src="~/images/logo.png" alt="Logo" class="h-10 w-10 object-contain rounded-full" />
                     </div>
                     <div>
-                        <h1 class="text-lg font-bold text-slate-800 leading-tight">Norsingpur Adarsha Dakhil Madrasah</h1>
-                        <p class="text-xs text-slate-500 font-medium">Result Management System</p>
+                        <h1 class="text-lg font-bold text-slate-800 leading-tight">@institutionNameBn</h1>
+                        <p class="text-xs text-slate-500 font-medium">@institutionName | Result Management System</p>
                     </div>
                 </a>
                 
-                <!-- ডান দিকে: ইউজার প্রোফাইল এবং লগআউট -->
                 <div class="flex items-center space-x-3">
-                    @if (User.Identity.IsAuthenticated)
+                    @if (User.Identity!.IsAuthenticated)
                     {
                         <div class="hidden md:flex flex-col text-right">
                             <span class="text-sm font-semibold text-slate-700">@User.Identity.Name</span>
                             <span class="text-xs text-slate-500">@(User.IsInRole("SuperAdmin") ? "Super Admin" : User.IsInRole("Teacher") ? "Teacher" : "Office Operator")</span>
                         </div>
                         <div class="h-9 w-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold border border-blue-200">
-                            @User.Identity.Name.Substring(0, 1).ToUpper()
+                            @User.Identity.Name!.Substring(0, 1).ToUpper()
                         </div>
                         <form asp-controller="Account" asp-action="Logout" method="post" class="inline ml-1">
                             <button type="submit" class="text-slate-500 hover:text-red-600 p-2 rounded-full hover:bg-red-50 transition" title="Logout">
@@ -74,12 +80,10 @@
                 <!-- Desktop Menu -->
                 <div class="hidden md:flex items-center space-x-1">
                     
-                    <!-- Dashboard -->
                     <a asp-controller="Home" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
                         <i data-lucide="layout-dashboard" class="h-4 w-4"></i> <span>Dashboard</span>
                     </a>
 
-                    <!-- Students -->
                     <a asp-controller="Students" asp-action="Index" class="hover:bg-slate-700 hover:text-white px-3 py-2 rounded-md text-sm font-medium transition flex items-center space-x-2">
                         <i data-lucide="users" class="h-4 w-4"></i> <span>Students</span>
                     </a>
@@ -200,7 +204,7 @@
                 </div>
             </div>
 
-            <!-- Mobile Menu (Hidden by default) -->
+            <!-- Mobile Menu -->
             <div id="mobile-menu" class="md:hidden hidden bg-slate-800 border-t border-slate-700 pb-4">
                 <div class="pt-2 space-y-1">
                     <a asp-controller="Home" asp-action="Index" class="block hover:bg-slate-700 text-slate-200 px-3 py-2 rounded-md text-sm font-medium">Dashboard</a>
@@ -241,7 +245,7 @@
     <!-- ========================================== -->
     <footer class="bg-white border-t border-slate-200 py-6 mt-auto">
         <div class="max-w-7xl mx-auto px-4 flex flex-col md:flex-row justify-between items-center text-sm text-slate-500">
-            <p>&copy; @DateTime.Now.Year - Norsingpur Adarsha Dakhil Madrasah. All rights reserved.</p>
+            <p>&copy; @DateTime.Now.Year - @institutionNameBn (@institutionName). All rights reserved.</p>
             <p class="mt-2 md:mt-0">Developed by <span class="font-semibold text-slate-700">Md Ezazul Haque</span></p>
         </div>
     </footer>
@@ -250,11 +254,9 @@
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     
-    <!-- Initialize Icons & Smart Dropdown Logic -->
     <script>
         lucide.createIcons();
 
-        // ১. মোবাইল মেনু টগল
         const mobileBtn = document.getElementById('mobile-menu-btn');
         const mobileMenu = document.getElementById('mobile-menu');
         if (mobileBtn && mobileMenu) {
@@ -263,7 +265,6 @@
             });
         }
 
-        // ২. স্মার্ট ড্রপডাউন মেনু লজিক (সব ড্রপডাউন একসাথে হ্যান্ডেল করবে)
         const dropdownBtns = document.querySelectorAll('.dropdown-btn');
         
         dropdownBtns.forEach(btn => {
@@ -273,11 +274,9 @@
                 const menu = container.querySelector('.dropdown-menu');
                 const isOpen = !menu.classList.contains('hidden');
 
-                // অন্য সব খোলা ড্রপডাউন বন্ধ করে দাও
                 document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
                 document.querySelectorAll('.dropdown-btn').forEach(b => b.classList.remove('bg-slate-700', 'text-white'));
 
-                // যদি আগে বন্ধ থাকে, তবে এই মেনুটি খুলে দাও
                 if (!isOpen) {
                     menu.classList.remove('hidden');
                     this.classList.add('bg-slate-700', 'text-white');
@@ -285,7 +284,6 @@
             });
         });
 
-        // ৩. বাইরে কোথাও ক্লিক করলে সব ড্রপডাউন বন্ধ হবে
         document.addEventListener('click', function (e) {
             if (!e.target.closest('.dropdown-container')) {
                 document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));
@@ -293,7 +291,6 @@
             }
         });
 
-        // ৪. Esc কী চাপলে ড্রপডাউন বন্ধ হবে
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape') {
                 document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.add('hidden'));

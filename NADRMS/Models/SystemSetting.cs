@@ -9,16 +9,16 @@ namespace NADRMS.Models
         [Required]
         [StringLength(150)]
         [Display(Name = "Madrasah Name (English)")]
-        public string MadrasahNameEn { get; set; } = "Norsingpur Adarsha Dakhil Madrasa";
+        public string MadrasahNameEn { get; set; } = string.Empty;
 
         [Required]
         [StringLength(150)]
         [Display(Name = "মাদ্রাসার নাম (বাংলা)")]
-        public string MadrasahNameBn { get; set; } = "নরসিংহপুর আদর্শ দাখিল মাদ্রাসা";
+        public string MadrasahNameBn { get; set; } = string.Empty;
 
         [StringLength(100)]
         [Display(Name = "Board / Authority")]
-        public string? BoardName { get; set; } = "Ministry of Education, Bangladesh";
+        public string? BoardName { get; set; }
 
         [Required]
         [StringLength(20)]

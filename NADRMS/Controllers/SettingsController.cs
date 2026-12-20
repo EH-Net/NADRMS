@@ -63,7 +63,7 @@ namespace NADRMS.Controllers
         // POST: Settings/SaveGeneral
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> SaveGeneral(SystemSetting model)
+        public async Task<IActionResult> SaveGeneral([Bind(Prefix = "General")] SystemSetting model)
         {
             if (!ModelState.IsValid)
             {

@@ -26,8 +26,7 @@ namespace NADRMS.Services
                         page.Header().Column(col =>
                         {
                             col.Item().AlignCenter().Height(70).Image("wwwroot/images/logo.png").FitHeight();
-                            col.Item().AlignCenter().PaddingTop(5).Text("NORSHINGPUR ADARSHA DAKHIL MADRASAH")
-                                .FontSize(18).Bold().FontColor(Colors.Black).ClampLines(1);
+                            col.Item().Text(transcript.MadrasahNameEn.ToUpper()).FontSize(14).Bold().ClampLines(1);
                             col.Item().AlignCenter().Text($"Academic Transcript - {transcript.ExamName}").FontSize(12).SemiBold();
                             col.Item().AlignCenter().Text($"Session: {transcript.Session}").FontSize(10);
 
@@ -135,13 +134,13 @@ namespace NADRMS.Services
                                 // বাম দিক: প্রকাশের তারিখ
                                 row.RelativeItem().AlignLeft().Column(c =>
                                 {
-                                    c.Item().Text("Date of Publication of Results : 23 December 2026").FontSize(10);
+                                    c.Item().Text($"Date of Publication of Results : {transcript.PublishDateText}").FontSize(10);
                                 });
 
                                 // ডান দিক: কন্ট্রোলার অব এক্সামিনেশন
                                 row.RelativeItem().AlignRight().Column(c =>
                                 {
-                                    c.Item().AlignCenter().Text("MD. MORTUJ ALI").Bold().FontSize(11);
+                                    c.Item().AlignCenter().Text(transcript.ControllerName).Bold().FontSize(11);
                                     c.Item().AlignCenter().Text("__________________________").FontSize(10);
                                     c.Item().AlignCenter().Text("Controller of Examinations").FontSize(10);
                                 });
