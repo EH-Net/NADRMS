@@ -161,14 +161,26 @@ namespace NADRMS.Controllers
                 return RedirectToAction(nameof(Generate));
             }
 
-            var results = await _context.ExamResults
-                .Include(er => er.Student)
-                .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails)
-                .Where(er => er.ExamId == examId &&
-                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                .OrderBy(er => er.MeritPosition == 0 ? 9999 : er.MeritPosition)
-                .ToListAsync();
+            var resultsList = await _context.ExamResults
+     .Include(er => er.Student)
+     .Include(er => er.Exam)
+     .Include(er => er.ExamResultDetails)
+     .Where(er => er.ExamId == examId &&
+                  _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+     .ToListAsync();
+
+            var results = resultsList
+                .OrderByDescending(er => er.IsPassed)
+                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
+                .ThenByDescending(er => er.TotalMarks)
+                .ThenByDescending(er => er.GPA)
+                .ThenBy(er =>
+                {
+                    int r = int.MaxValue;
+                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
+                    return r;
+                })
+                .ToList();
 
             ViewBag.ExamName = await _context.Exams.Where(e => e.Id == examId).Select(e => e.ExamName).FirstOrDefaultAsync();
             ViewBag.ClassName = await _context.Classes.Where(c => c.Id == classId).Select(c => c.ClassName).FirstOrDefaultAsync();
@@ -247,18 +259,32 @@ namespace NADRMS.Controllers
             return View(model);
         }
 
+      
         // GET: Results/DownloadBulkTranscripts
         public async Task<IActionResult> DownloadBulkTranscripts(int examId, int classId, int sectionId)
         {
-            var results = await _context.ExamResults
-                .Include(er => er.Student).ThenInclude(s => s.Class)
-                .Include(er => er.Student).ThenInclude(s => s.Section)
-                .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails).ThenInclude(erd => erd.Subject)
-                .Where(er => er.ExamId == examId &&
-                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                .OrderBy(er => er.MeritPosition)
-                .ToListAsync();
+            var resultsList = await _context.ExamResults
+    .Include(er => er.Student).ThenInclude(s => s.Class)
+    .Include(er => er.Student).ThenInclude(s => s.Section)
+    .Include(er => er.Exam)
+    .Include(er => er.ExamResultDetails).ThenInclude(erd => erd.Subject)
+    .Where(er => er.ExamId == examId &&
+                 _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+    .ToListAsync();
+
+            // পাস আগে → ফেলকৃতদের মধ্যে কম বিষয় ফেল আগে → বেশি নম্বর আগে → বেশি GPA আগে → ছোট রোল আগে
+            var results = resultsList
+                .OrderByDescending(er => er.IsPassed)
+                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
+                .ThenByDescending(er => er.TotalMarks)
+                .ThenByDescending(er => er.GPA)
+                .ThenBy(er =>
+                {
+                    int r = int.MaxValue;
+                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
+                    return r;
+                })
+                .ToList();
 
             if (!results.Any())
             {
@@ -294,7 +320,6 @@ namespace NADRMS.Controllers
                     .OrderBy(erd => erd.Subject != null ? erd.Subject.SubjectOrder : 0)
                     .Select(erd => new TranscriptDetailViewModel
                     {
-                        //SubjectCode = erd.Subject?.SubjectCode ?? "",
                         SubjectName = erd.Subject?.SubjectName ?? "",
                         FullMarks = erd.FullMarks,
                         ObtainedMarks = erd.ObtainedMarks,
@@ -303,10 +328,8 @@ namespace NADRMS.Controllers
                     }).ToList()
             }).ToList();
 
-            // PDF তৈরি করা
             var pdfBytes = _pdfService.GenerateBulkTranscriptPdf(transcripts);
 
-            // ফাইল ডাউনলোড করা
             string fileName = $"Transcripts_{transcripts.FirstOrDefault()?.ClassName}_{transcripts.FirstOrDefault()?.SectionName}_{DateTime.Now:yyyyMMdd}.pdf";
             return File(pdfBytes, "application/pdf", fileName);
         }
@@ -320,15 +343,16 @@ namespace NADRMS.Controllers
             }
 
             var resultsList = await _context.ExamResults
-                 .Include(er => er.Student)
-                 .Include(er => er.Exam)
-                 .Include(er => er.ExamResultDetails)
-                 .Where(er => er.ExamId == examId &&
-                 _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                    .ToListAsync();
+     .Include(er => er.Student)
+     .Include(er => er.Exam)
+     .Include(er => er.ExamResultDetails)
+     .Where(er => er.ExamId == examId &&
+                  _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+     .ToListAsync();
 
             var results = resultsList
                 .OrderByDescending(er => er.IsPassed)
+                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
                 .ThenByDescending(er => er.TotalMarks)
                 .ThenByDescending(er => er.GPA)
                 .ThenBy(er =>
@@ -538,10 +562,14 @@ namespace NADRMS.Controllers
                 model.Rows.Add(row);
             }
 
-            // মেধাক্রম অনুযায়ী সাজানো (পাসকৃত আগে, তারপর মেধাক্রম, তারপর রোল)
+           
+            // মেধাক্রম অনুযায়ী সাজানো
+            // পাস আগে → ফেলকৃতদের মধ্যে কম বিষয় ফেল আগে → বেশি নম্বর আগে → বেশি GPA আগে → ছোট রোল আগে
             model.Rows = model.Rows
                 .OrderByDescending(r => r.IsPassed)
-                .ThenBy(r => r.MeritPosition == 0 ? 99999 : r.MeritPosition)
+                .ThenBy(r => r.IsPassed ? 0 : r.FailedSubjectCount)
+                .ThenByDescending(r => r.TotalMarks)
+                .ThenByDescending(r => r.GPA)
                 .ThenBy(r =>
                 {
                     int rn;

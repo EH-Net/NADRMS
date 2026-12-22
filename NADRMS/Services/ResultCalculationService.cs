@@ -198,20 +198,20 @@ namespace NADRMS.Services
             {
                 await CalculateStudentResultAsync(student.Id, examId);
             }
-
             await _context.SaveChangesAsync();
 
-            // মেরিট পজিশন আপডেট করা (Section-wise)
-            // সাজানোর ক্রম: পাস আগে → Total Marks বেশি আগে → GPA বেশি আগে → Roll ছোট আগে
+            // মেরিট পজিশন আপডেট
+            // অর্ডার: পাস আগে → ফেলকৃতদের মধ্যে কম বিষয় ফেল আগে → বেশি নম্বর আগে → বেশি GPA আগে → ছোট রোল আগে
             var resultsList = await _context.ExamResults
                 .Include(er => er.Student)
+                .Include(er => er.ExamResultDetails)   // ফেল কাউন্টের জন্য দরকার
                 .Where(er => er.ExamId == examId &&
                              _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
                 .ToListAsync();
 
-            // প্রথমে ডেটা লোড করে C# এ সাজানো (রোল সংখ্যা হিসেবে)
             var results = resultsList
                 .OrderByDescending(er => er.IsPassed)
+                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
                 .ThenByDescending(er => er.TotalMarks)
                 .ThenByDescending(er => er.GPA)
                 .ThenBy(er =>
@@ -225,23 +225,28 @@ namespace NADRMS.Services
             int rank = 0;
             decimal? prevTotal = null;
             decimal? prevGpa = null;
+            int? prevFailedCount = null;
+            bool? prevPassed = null;
 
             for (int i = 0; i < results.Count; i++)
             {
                 var cur = results[i];
+                int curFailed = cur.IsPassed ? 0 : cur.ExamResultDetails.Count(d => !d.IsPassed);
 
-                // শুধু Total Marks এবং GPA দুটোই আগের জনের সমান হলে একই র‍্যাংক
-                bool isTie = prevTotal.HasValue && prevGpa.HasValue &&
-                             cur.TotalMarks == prevTotal.Value &&
-                             cur.GPA == prevGpa.Value;
+                // টাই: পাস/ফেল স্ট্যাটাস, ফেল কাউন্ট, Total Marks, GPA — সবই আগের জনের সমান হলে
+                bool isTie = prevPassed.HasValue &&
+                             prevPassed == cur.IsPassed &&
+                             prevFailedCount == curFailed &&
+                            prevTotal == cur.TotalMarks &&
+                             prevGpa == cur.GPA;
 
-                if (!isTie)
-                {
-                    rank = i + 1;
-                }
+                if (!isTie) rank = i + 1;
 
+                // ⚠️ ফেলকৃতদের জন্য MeritPosition = 0 (মেরিট নম্বর দেওয়া হয় না)
                 results[i].MeritPosition = results[i].IsPassed ? rank : 0;
 
+                prevPassed = cur.IsPassed;
+                prevFailedCount = curFailed;
                 prevTotal = cur.TotalMarks;
                 prevGpa = cur.GPA;
             }

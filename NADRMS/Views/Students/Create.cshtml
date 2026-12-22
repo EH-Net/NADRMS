@@ -1,145 +1,70 @@
-﻿@model NADRMS.Models.StudentViewModel
-
+﻿@model NADRMS.Models.ExamRoom
 @{
-    ViewData["Title"] = "Add New Student";
+    ViewData["Title"] = "Add Exam Room";
 }
 
-<div class="max-w-2xl mx-auto mt-10">
-    <div class="bg-white shadow-md rounded-lg p-6">
-        <h2 class="text-2xl font-bold text-gray-800 mb-6 border-b pb-2">Add New Student</h2>
-        
-        <form asp-action="Create">
-            <div asp-validation-summary="ModelOnly" class="text-red-500 mb-4"></div>
+<div class="max-w-2xl mx-auto mt-8 px-4">
+    <div class="bg-white shadow rounded-lg p-6">
+        <h2 class="text-2xl font-bold text-slate-800 mb-4 border-b pb-2">নতুন রুম যোগ করুন</h2>
+        <p class="text-sm text-slate-600 mb-4">Exam: @ViewBag.ExamName</p>
 
-            <!-- Name (Required) -->
+        <form asp-action="CreateRoom" method="post">
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="ExamId" />
+            <div asp-validation-summary="ModelOnly" class="text-red-500 mb-3"></div>
+
+            <!-- Room Name & Type -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label asp-for="RoomName" class="block text-sm font-semibold text-slate-700 mb-1">রুম নম্বর (Room No)</label>
+                    <input asp-for="RoomName" class="w-full px-3 py-2 border rounded" placeholder="e.g., 101" required />
+                    <span asp-validation-for="RoomName" class="text-red-500 text-xs"></span>
+                </div>
+                <div>
+                    <label asp-for="RoomType" class="block text-sm font-semibold text-slate-700 mb-1">ধরন</label>
+                    <select asp-for="RoomType" class="w-full px-3 py-2 border rounded" required>
+                        <option value="Boys">ছেলে (Boys)</option>
+                        <option value="Girls">মেয়ে (Girls)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Benches & Per Bench -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div>
+                    <label asp-for="LeftBenches" class="block text-sm font-semibold text-slate-700 mb-1">বাম পাশে বেঞ্চ</label>
+                    <input asp-for="LeftBenches" type="number" min="1" max="100" value="10" class="w-full px-3 py-2 border rounded" required />
+                    <span asp-validation-for="LeftBenches" class="text-red-500 text-xs"></span>
+                </div>
+                <div>
+                    <label asp-for="RightBenches" class="block text-sm font-semibold text-slate-700 mb-1">ডান পাশে বেঞ্চ</label>
+                    <input asp-for="RightBenches" type="number" min="1" max="100" value="11" class="w-full px-3 py-2 border rounded" required />
+                    <span asp-validation-for="RightBenches" class="text-red-500 text-xs"></span>
+                </div>
+                <div>
+                    <label asp-for="StudentsPerBench" class="block text-sm font-semibold text-slate-700 mb-1">প্রতি বেঞ্চে কতজন</label>
+                    <select asp-for="StudentsPerBench" class="w-full px-3 py-2 border rounded" required>
+                        <option value="2">2 জন (বাম-ডান)</option>
+                        <option value="3" selected>3 জন (বাম-সেন্টার-ডান)</option>
+                    </select>
+                    <p class="text-xs text-slate-500 mt-1">2 হলে শুধু বাম ও ডান; 3 হলে বাম, সেন্টার ও ডান।</p>
+                </div>
+            </div>
+
+            <!-- Remarks -->
             <div class="mb-4">
-                <label asp-for="Name" class="block text-gray-700 font-semibold mb-2">Student Name <span class="text-red-500">*</span></label>
-                <input asp-for="Name" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" required />
-                <span asp-validation-for="Name" class="text-red-500 text-sm"></span>
+                <label asp-for="Remarks" class="block text-sm font-semibold text-slate-700 mb-1">Remarks (ঐচ্ছিক)</label>
+                <input asp-for="Remarks" class="w-full px-3 py-2 border rounded" />
             </div>
 
-            <!-- Father's & Mother's Name (Optional) -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label asp-for="FatherName" class="block text-gray-700 font-semibold mb-2">
-                        Father's Name <span class="text-gray-400 text-xs font-normal">(Optional)</span>
-                    </label>
-                    <input asp-for="FatherName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="পরে এডিট করতে পারবেন" />
-                    <span asp-validation-for="FatherName" class="text-red-500 text-sm"></span>
-                </div>
-                <div>
-                    <label asp-for="MotherName" class="block text-gray-700 font-semibold mb-2">
-                        Mother's Name <span class="text-gray-400 text-xs font-normal">(Optional)</span>
-                    </label>
-                    <input asp-for="MotherName" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="পরে এডিট করতে পারবেন" />
-                    <span asp-validation-for="MotherName" class="text-red-500 text-sm"></span>
-                </div>
+            <div class="bg-blue-50 border border-blue-200 rounded p-3 mb-4 text-sm text-blue-900">
+                💡 রুম সেভ করার পর <strong>Assign Seats</strong> পেজে গিয়ে এই রুমের জন্য বাম/সেন্টার/ডান সিটের শ্রেণি ও শিক্ষার্থী নির্ধারণ করবেন।
             </div>
 
-            <!-- Class & Section -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                <div>
-                    <label asp-for="ClassId" class="block text-gray-700 font-semibold mb-2">Class <span class="text-red-500">*</span></label>
-                    <select asp-for="ClassId" asp-items="Model.ClassList" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" id="ClassId" required>
-                        <option value="">-- Select Class --</option>
-                    </select>
-                    <span asp-validation-for="ClassId" class="text-red-500 text-sm"></span>
-                </div>
-
-                <div>
-                    <label asp-for="SectionId" class="block text-gray-700 font-semibold mb-2">Section <span class="text-red-500">*</span></label>
-                    <select asp-for="SectionId" asp-items="Model.SectionList" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" id="SectionId" required>
-                        <option value="">-- Select Section --</option>
-                    </select>
-                    <span asp-validation-for="SectionId" class="text-red-500 text-sm"></span>
-                </div>
-            </div>
-
-            <!-- Group (Initially Hidden) -->
-            <div class="mb-4 hidden" id="StudentGroupDiv">
-                <label asp-for="Group" class="block text-gray-700 font-semibold mb-2"></label>
-                <select asp-for="Group" id="StudentGroup" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500">
-                    <option value="">-- Select Group --</option>
-                    <option value="Science">Science Group</option>
-                    <option value="Arts">Arts Group</option>
-                    <option value="Commerce">Commerce Group</option>
-                </select>
-                <span asp-validation-for="Group" class="text-red-500 text-sm"></span>
-            </div>
-
-            <!-- Roll & Session -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                <div>
-                    <label asp-for="Roll" class="block text-gray-700 font-semibold mb-2">Roll Number <span class="text-red-500">*</span></label>
-                    <input asp-for="Roll" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" required />
-                    <span asp-validation-for="Roll" class="text-red-500 text-sm"></span>
-                </div>
-
-                <div>
-                    <label asp-for="Session" class="block text-gray-700 font-semibold mb-2">Session <span class="text-red-500">*</span></label>
-                    <input asp-for="Session" class="w-full px-3 py-2 border border-gray-300 rounded focus:outline-none focus:border-blue-500" placeholder="e.g., 2026" required />
-                    <span asp-validation-for="Session" class="text-red-500 text-sm"></span>
-                </div>
-            </div>
-
-            <div class="flex items-center space-x-4">
-                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow transition duration-200">
-                    Save Student
-                </button>
-                <a asp-action="Index" class="text-gray-600 hover:text-gray-800 font-semibold">Back to List</a>
+            <div class="flex items-center space-x-3">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">Save Room</button>
+                <a asp-action="Index" asp-route-examId="@Model.ExamId" class="text-slate-600 hover:text-slate-800 font-semibold">Back</a>
             </div>
         </form>
     </div>
 </div>
-
-@section Scripts {
-    @{
-        await Html.RenderPartialAsync("_ValidationScriptsPartial");
-    }
-    
-    <script>
-        $(document).ready(function () {
-
-            // ==========================================
-            // ১. Class পরিবর্তন হলে Section লোড হবে
-            // ==========================================
-            $("#ClassId").change(function () {
-                var classId = $(this).val();
-                $("#SectionId").empty().append('<option value="">-- Select Section --</option>');
-                
-                if (classId) {
-                    $.ajax({
-                        url: '@Url.Action("GetSectionsByClass", "Students")',
-                        type: 'GET',
-                        data: { classId: classId },
-                        success: function (data) {
-                            $.each(data, function (i, item) {
-                                $("#SectionId").append('<option value="' + item.id + '">' + item.name + '</option>');
-                            });
-                        }
-                    });
-                }
-            });
-
-            // ==========================================
-            // ২. Group Dropdown টগল (ক্লাস ৯-১২ হলে দেখাবে)
-            // ==========================================
-            function toggleStudentGroup() {
-                var selectedClassText = $("#ClassId option:selected").text().toLowerCase();
-                
-                if (selectedClassText.includes('9') || selectedClassText.includes('nine') ||
-                    selectedClassText.includes('10') || selectedClassText.includes('ten') ||
-                    selectedClassText.includes('11') || selectedClassText.includes('eleven') ||
-                    selectedClassText.includes('12') || selectedClassText.includes('twelve')) {
-                    $("#StudentGroupDiv").removeClass('hidden');
-                } else {
-                    $("#StudentGroupDiv").addClass('hidden');
-                    $("#StudentGroup").val('');
-                }
-            }
-
-            toggleStudentGroup();
-            $("#ClassId").change(function () { toggleStudentGroup(); });
-        });
-    </script>
-}

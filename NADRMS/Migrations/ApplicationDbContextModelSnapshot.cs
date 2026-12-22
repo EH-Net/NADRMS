@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215134934_AddSystemSettingsTable";
+    public override string LastMigrationId => "20261222110634_UpdateExamRoomMixedClasses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -185,6 +185,70 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ExamResultDetails");
             });
 
+        modelBuilder.Entity("NADRMS.Models.ExamRoom", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int?>("CenterSeatClassId")
+                    .HasColumnType("int");
+
+                b.Property<int?>("ClassId")
+                    .HasColumnType("int");
+
+                b.Property<int>("ExamId")
+                    .HasColumnType("int");
+
+                b.Property<int>("LeftBenches")
+                    .HasColumnType("int");
+
+                b.Property<int?>("LeftSeatClassId")
+                    .HasColumnType("int");
+
+                b.Property<int>("MiddleBenches")
+                    .HasColumnType("int");
+
+                b.Property<string>("Remarks")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<int>("RightBenches")
+                    .HasColumnType("int");
+
+                b.Property<int?>("RightSeatClassId")
+                    .HasColumnType("int");
+
+                b.Property<string>("RoomName")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("RoomType")
+                    .IsRequired()
+                    .HasMaxLength(10)
+                    .HasColumnType("nvarchar(10)");
+
+                b.Property<int>("StudentsPerBench")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CenterSeatClassId");
+
+                b.HasIndex("ClassId");
+
+                b.HasIndex("ExamId");
+
+                b.HasIndex("LeftSeatClassId");
+
+                b.HasIndex("RightSeatClassId");
+
+                b.ToTable("ExamRooms");
+            });
+
         modelBuilder.Entity("NADRMS.Models.ExamSubject", b =>
             {
                 var id = b.Property<int>("Id")
@@ -346,6 +410,47 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ResultPolicies");
             });
 
+        modelBuilder.Entity("NADRMS.Models.SeatPlan", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("BenchNumber")
+                    .HasColumnType("int");
+
+                b.Property<int>("BenchSide")
+                    .HasColumnType("int");
+
+                b.Property<int>("ExamId")
+                    .HasColumnType("int");
+
+                b.Property<int>("ExamRoomId")
+                    .HasColumnType("int");
+
+                b.Property<int>("PositionInBench")
+                    .HasColumnType("int");
+
+                b.Property<int>("SeatNo")
+                    .HasColumnType("int");
+
+                b.Property<int>("StudentId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ExamRoomId");
+
+                b.HasIndex("StudentId");
+
+                b.HasIndex("ExamId", "StudentId")
+                    .IsUnique();
+
+                b.ToTable("SeatPlans");
+            });
+
         modelBuilder.Entity("NADRMS.Models.Section", b =>
             {
                 var id = b.Property<int>("Id")
@@ -389,6 +494,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("FatherName")
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
+
+                b.Property<string>("Gender")
+                    .HasMaxLength(10)
+                    .HasColumnType("nvarchar(10)");
 
                 b.Property<string>("Group")
                     .HasMaxLength(50)
@@ -627,6 +736,45 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Subject");
             });
 
+        modelBuilder.Entity("NADRMS.Models.ExamRoom", b =>
+            {
+                b.HasOne("NADRMS.Models.Classes", "CenterSeatClass")
+                    .WithMany()
+                    .HasForeignKey("CenterSeatClassId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("NADRMS.Models.Classes", "Class")
+                    .WithMany()
+                    .HasForeignKey("ClassId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("NADRMS.Models.Exam", "Exam")
+                    .WithMany()
+                    .HasForeignKey("ExamId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("NADRMS.Models.Classes", "LeftSeatClass")
+                    .WithMany()
+                    .HasForeignKey("LeftSeatClassId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.HasOne("NADRMS.Models.Classes", "RightSeatClass")
+                    .WithMany()
+                    .HasForeignKey("RightSeatClassId")
+                    .OnDelete(DeleteBehavior.Restrict);
+
+                b.Navigation("CenterSeatClass");
+
+                b.Navigation("Class");
+
+                b.Navigation("Exam");
+
+                b.Navigation("LeftSeatClass");
+
+                b.Navigation("RightSeatClass");
+            });
+
         modelBuilder.Entity("NADRMS.Models.ExamSubject", b =>
             {
                 b.HasOne("NADRMS.Models.Classes", "Class")
@@ -692,6 +840,33 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Subject");
             });
 
+        modelBuilder.Entity("NADRMS.Models.SeatPlan", b =>
+            {
+                b.HasOne("NADRMS.Models.Exam", "Exam")
+                    .WithMany()
+                    .HasForeignKey("ExamId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("NADRMS.Models.ExamRoom", "ExamRoom")
+                    .WithMany("SeatPlans")
+                    .HasForeignKey("ExamRoomId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("NADRMS.Models.Student", "Student")
+                    .WithMany()
+                    .HasForeignKey("StudentId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Exam");
+
+                b.Navigation("ExamRoom");
+
+                b.Navigation("Student");
+            });
+
         modelBuilder.Entity("NADRMS.Models.Section", b =>
             {
                 b.HasOne("NADRMS.Models.Classes", "Class")
@@ -752,6 +927,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("NADRMS.Models.ExamResult", b =>
             {
                 b.Navigation("ExamResultDetails");
+            });
+
+        modelBuilder.Entity("NADRMS.Models.ExamRoom", b =>
+            {
+                b.Navigation("SeatPlans");
             });
 
         modelBuilder.Entity("NADRMS.Models.GradingScale", b =>

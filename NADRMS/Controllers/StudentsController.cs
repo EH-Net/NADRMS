@@ -110,6 +110,7 @@ namespace NADRMS.Controllers
                     Name = model.Name,
                     FatherName = model.FatherName,
                     MotherName = model.MotherName,
+                    Gender = model.Gender, // <-- নতুন যোগ করুন
                     ClassId = model.ClassId,
                     SectionId = model.SectionId,
                     Roll = model.Roll,
@@ -144,6 +145,7 @@ namespace NADRMS.Controllers
                 Name = student.Name,
                 FatherName = student.FatherName,
                 MotherName = student.MotherName,
+                Gender = student.Gender, // <-- নতুন যোগ করুন
                 ClassId = student.ClassId,
                 SectionId = student.SectionId,
                 Roll = student.Roll,
@@ -187,6 +189,7 @@ namespace NADRMS.Controllers
                     student.Name = model.Name;
                     student.FatherName = model.FatherName;
                     student.MotherName = model.MotherName;
+                    student.Gender = model.Gender; // <-- নতুন যোগ করুন
                     student.ClassId = model.ClassId;
                     student.SectionId = model.SectionId;
                     student.Roll = model.Roll;

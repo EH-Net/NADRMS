@@ -8,7 +8,8 @@ namespace NADRMS.Models
 
         [Required(ErrorMessage = "Student name is required.")]
         [StringLength(100)]
-        public string Name { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;        
+
         [StringLength(100)]
         [Display(Name = "Father's Name")]
         public string? FatherName { get; set; }
@@ -16,6 +17,10 @@ namespace NADRMS.Models
         [StringLength(100)]
         [Display(Name = "Mother's Name")]
         public string? MotherName { get; set; }
+
+        [StringLength(10)]
+        [Display(Name = "Gender")]
+        public string? Gender { get; set; } // "Male" অথবা "Female"
 
         [Required]
         public int ClassId { get; set; }

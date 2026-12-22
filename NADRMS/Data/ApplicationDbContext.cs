@@ -25,6 +25,8 @@ namespace NADRMS.Data
         public DbSet<User> Users { get; set; }
         public DbSet<ActivityLog> ActivityLogs { get; set; }
         public DbSet<SystemSetting> SystemSettings { get; set; }
+        public DbSet<ExamRoom> ExamRooms { get; set; }
+        public DbSet<SeatPlan> SeatPlans { get; set; }
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -141,6 +143,44 @@ namespace NADRMS.Data
                 .WithMany()
                 .HasForeignKey(erd => erd.SubjectId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            // SeatPlan Unique + Relationships
+            modelBuilder.Entity<SeatPlan>()
+                .HasIndex(sp => new { sp.ExamId, sp.StudentId }).IsUnique();
+
+            // Exam → SeatPlan (Cascade বন্ধ করে Restrict করা হলো)
+            modelBuilder.Entity<SeatPlan>()
+                .HasOne(sp => sp.Exam).WithMany()
+                .HasForeignKey(sp => sp.ExamId).OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SeatPlan>()
+                .HasOne(sp => sp.Student).WithMany()
+                .HasForeignKey(sp => sp.StudentId).OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<SeatPlan>()
+                .HasOne(sp => sp.ExamRoom).WithMany(r => r.SeatPlans)
+                .HasForeignKey(sp => sp.ExamRoomId).OnDelete(DeleteBehavior.Cascade);
+
+            // ExamRoom Multiple Class Relations
+            modelBuilder.Entity<ExamRoom>()
+     .HasOne(r => r.Exam).WithMany()
+     .HasForeignKey(r => r.ExamId).OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<ExamRoom>()
+                .HasOne(r => r.LeftSeatClass).WithMany()
+                .HasForeignKey(r => r.LeftSeatClassId).OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ExamRoom>()
+                .HasOne(r => r.CenterSeatClass).WithMany()
+                .HasForeignKey(r => r.CenterSeatClassId).OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<ExamRoom>()
+                .HasOne(r => r.RightSeatClass).WithMany()
+                .HasForeignKey(r => r.RightSeatClassId).OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<SeatPlan>()
+                .HasOne(sp => sp.ExamRoom).WithMany(r => r.SeatPlans)
+                .HasForeignKey(sp => sp.ExamRoomId).OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

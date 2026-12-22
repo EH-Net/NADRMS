@@ -1,0 +1,106 @@
+﻿@model NADRMS.Models.AdmitCardViewModel
+@{
+    ViewData["Title"] = "Admit Card";
+}
+
+<style>
+    @@media print {
+        header, nav, footer, .no-print {
+            display: none !important;
+        }
+
+        body {
+            background: white !important;
+            margin: 0;
+        }
+
+        .admit-card {
+            page-break-inside: avoid;
+        }
+    }
+</style>
+
+<div class="max-w-4xl mx-auto mt-4 px-4 no-print">
+    <div class="flex justify-end gap-2 mb-4">
+        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">🖨️ Print Admit Card</button>
+    </div>
+</div>
+
+<div class="max-w-4xl mx-auto px-4">
+    <div class="admit-card bg-white border-2 border-slate-800 p-6">
+        <div class="text-center border-b-2 border-slate-800 pb-3 mb-4">
+            <div class="flex justify-center mb-2">
+                <img src="~/images/logo.png" alt="Logo" class="h-16 w-16 object-contain" />
+            </div>
+            <h1 class="text-xl font-bold text-slate-800 uppercase">@Model.MadrasahName</h1>
+            <h2 class="text-lg font-semibold text-slate-700">@Model.MadrasahNameBn</h2>
+            <div class="bg-slate-800 text-white inline-block px-6 py-1 mt-2 rounded text-sm font-bold">ADMIT CARD</div>
+        </div>
+
+        <div class="flex justify-between text-sm mb-4">
+            <div><strong>Exam:</strong> @Model.ExamName | <strong>Session:</strong> @Model.ExamSession</div>
+            <div><strong>Exam Date:</strong> @Model.ExamDate.ToString("dd MMM yyyy")</div>
+        </div>
+
+        <div class="grid grid-cols-4 gap-4 mb-4">
+            <div class="col-span-3">
+                <table class="w-full text-sm">
+                    <tr><td class="font-bold w-32">Student Name:</td><td class="font-semibold">@Model.StudentName</td></tr>
+                    <tr><td class="font-bold">Roll Number:</td><td class="font-bold text-blue-700">@Model.Roll</td></tr>
+                    <tr><td class="font-bold">Class:</td><td>@Model.ClassName</td></tr>
+                    <tr><td class="font-bold">Section:</td><td>@Model.SectionName</td></tr>
+                    @if (!string.IsNullOrEmpty(Model.Group))
+                    {
+                        <tr><td class="font-bold">Group:</td><td>@Model.Group</td></tr>
+                    }
+                    <tr><td class="font-bold">Father's Name:</td><td>@(string.IsNullOrEmpty(Model.FatherName) ? "N/A" : Model.FatherName)</td></tr>
+                    <tr><td class="font-bold">Mother's Name:</td><td>@(string.IsNullOrEmpty(Model.MotherName) ? "N/A" : Model.MotherName)</td></tr>
+                </table>
+            </div>
+            <div class="col-span-1">
+                <div class="border-2 border-slate-400 h-32 flex items-center justify-center text-slate-400 text-xs text-center">
+                    Passport<br />Size Photo
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-yellow-50 border-2 border-yellow-500 rounded p-3 mb-4">
+            <div class="grid grid-cols-4 gap-4 text-center">
+                <div>
+                    <div class="text-xs text-slate-600 font-semibold uppercase">Room / Hall</div>
+                    <div class="text-lg font-bold text-slate-800">@Model.RoomName</div>
+                    <div class="text-xs text-slate-500">(@Model.RoomType)</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-600 font-semibold uppercase">Seat Number</div>
+                    <div class="text-2xl font-bold text-red-700">@Model.SeatNo</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-600 font-semibold uppercase">Bench Location</div>
+                    <div class="text-lg font-bold text-blue-700">@Model.BenchCode</div>
+                    <div class="text-xs text-slate-500">(L=Left, R=Right)</div>
+                </div>
+                <div>
+                    <div class="text-xs text-slate-600 font-semibold uppercase">Session</div>
+                    <div class="text-lg font-bold text-slate-800">@Model.ExamSession</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="border border-slate-300 rounded p-3 mb-4 text-xs">
+            <div class="font-bold text-slate-800 mb-1">Instructions / নির্দেশনা:</div>
+            <ol class="list-decimal ml-4 space-y-0.5 text-slate-700">
+                <li>পরীক্ষা শুরুর ৩০ মিনিট আগে হলে উপস্থিত হতে হবে।</li>
+                <li>প্রবেশপত্র ছাড়া কোনো পরীক্ষার্থীকে হলে প্রবেশ করতে দেওয়া হবে না।</li>
+                <li>মোবাইল ফোন, স্মার্ট ওয়াচ, ক্যালকুলেটর বা কোনো ইলেকট্রনিক ডিভাইস বহন করা নিষেধ।</li>
+                <li>পরীক্ষার্থীকে অবশ্যই নির্ধারিত সিটে বসতে হবে।</li>
+            </ol>
+        </div>
+
+        <div class="flex justify-between items-end text-xs mt-8">
+            <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Guardian's Signature</div></div>
+            <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Student's Signature</div></div>
+            <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Principal / Controller</div></div>
+        </div>
+    </div>
+</div>

@@ -22,6 +22,9 @@ namespace NADRMS.Models
         [Display(Name = "Mother's Name")]
         public string? MotherName { get; set; }
 
+        [Display(Name = "Gender")]
+        public string? Gender { get; set; }
+
         [Required(ErrorMessage = "Please select a Class.")]
         [Display(Name = "Class")]
         public int ClassId { get; set; }
