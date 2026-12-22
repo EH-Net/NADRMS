@@ -319,16 +319,25 @@ namespace NADRMS.Controllers
                 return RedirectToAction(nameof(Generate));
             }
 
-            var results = await _context.ExamResults
-                .Include(er => er.Student)
-                .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails)
-                .Where(er => er.ExamId == examId &&
-                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+            var resultsList = await _context.ExamResults
+                 .Include(er => er.Student)
+                 .Include(er => er.Exam)
+                 .Include(er => er.ExamResultDetails)
+                 .Where(er => er.ExamId == examId &&
+                 _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+                    .ToListAsync();
+
+            var results = resultsList
                 .OrderByDescending(er => er.IsPassed)
                 .ThenByDescending(er => er.TotalMarks)
                 .ThenByDescending(er => er.GPA)
-                .ToListAsync();
+                .ThenBy(er =>
+                {
+                    int r = int.MaxValue;
+                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
+                    return r;
+                })
+                .ToList();
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
             ViewBag.MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah";
@@ -342,8 +351,8 @@ namespace NADRMS.Controllers
             ViewBag.TotalFailed = results.Count(r => !r.IsPassed);
             return View(results);
         }
-       
-        
+
+
         // GET: Results/TabulationSheet
         public async Task<IActionResult> TabulationSheet(int? examId, int? classId, int? sectionId)
         {
@@ -378,7 +387,8 @@ namespace NADRMS.Controllers
                 .ToListAsync();
 
             var students = studentsList
-                .OrderBy(s => {
+                .OrderBy(s =>
+                {
                     int r;
                     return int.TryParse(s.Roll, out r) ? r : int.MaxValue;
                 })
@@ -419,7 +429,7 @@ namespace NADRMS.Controllers
 
                 model.Subjects.Add(new TabulationSubjectColumn
                 {
-                    SubjectId = sub.Id,                  
+                    SubjectId = sub.Id,
                     SubjectName = sub.SubjectName,
                     FullMarks = fullMark,
                     WrittenOnly = sub.WrittenOnly,
@@ -532,7 +542,8 @@ namespace NADRMS.Controllers
             model.Rows = model.Rows
                 .OrderByDescending(r => r.IsPassed)
                 .ThenBy(r => r.MeritPosition == 0 ? 99999 : r.MeritPosition)
-                .ThenBy(r => {
+                .ThenBy(r =>
+                {
                     int rn;
                     return int.TryParse(r.Roll, out rn) ? rn : int.MaxValue;
                 })

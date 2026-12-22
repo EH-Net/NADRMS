@@ -202,26 +202,48 @@ namespace NADRMS.Services
             await _context.SaveChangesAsync();
 
             // মেরিট পজিশন আপডেট করা (Section-wise)
-            var results = await _context.ExamResults
-                .Where(er => er.ExamId == examId && _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                .OrderByDescending(er => er.IsPassed) // পাশ করা ছাত্ররা আগে
-                .ThenByDescending(er => er.TotalMarks)
-                .ThenByDescending(er => er.GPA)
+            // সাজানোর ক্রম: পাস আগে → Total Marks বেশি আগে → GPA বেশি আগে → Roll ছোট আগে
+            var resultsList = await _context.ExamResults
+                .Include(er => er.Student)
+                .Where(er => er.ExamId == examId &&
+                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
                 .ToListAsync();
 
+            // প্রথমে ডেটা লোড করে C# এ সাজানো (রোল সংখ্যা হিসেবে)
+            var results = resultsList
+                .OrderByDescending(er => er.IsPassed)
+                .ThenByDescending(er => er.TotalMarks)
+                .ThenByDescending(er => er.GPA)
+                .ThenBy(er =>
+                {
+                    int r = int.MaxValue;
+                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
+                    return r;
+                })
+                .ToList();
+
             int rank = 0;
-            decimal? previousTotal = null;
+            decimal? prevTotal = null;
+            decimal? prevGpa = null;
 
             for (int i = 0; i < results.Count; i++)
             {
-                // যদি নম্বর সেম হয়, তবে একই র‍্যাংক
-                if (previousTotal == null || results[i].TotalMarks != previousTotal)
+                var cur = results[i];
+
+                // শুধু Total Marks এবং GPA দুটোই আগের জনের সমান হলে একই র‍্যাংক
+                bool isTie = prevTotal.HasValue && prevGpa.HasValue &&
+                             cur.TotalMarks == prevTotal.Value &&
+                             cur.GPA == prevGpa.Value;
+
+                if (!isTie)
                 {
                     rank = i + 1;
-                    previousTotal = results[i].TotalMarks;
                 }
 
-                results[i].MeritPosition = results[i].IsPassed ? rank : 0; // ফেল করলে ০
+                results[i].MeritPosition = results[i].IsPassed ? rank : 0;
+
+                prevTotal = cur.TotalMarks;
+                prevGpa = cur.GPA;
             }
 
             await _context.SaveChangesAsync();
