@@ -233,25 +233,27 @@ namespace NADRMS.Services
                 var cur = results[i];
                 int curFailed = cur.IsPassed ? 0 : cur.ExamResultDetails.Count(d => !d.IsPassed);
 
-                // টাই: পাস/ফেল স্ট্যাটাস, ফেল কাউন্ট, Total Marks, GPA — সবই আগের জনের সমান হলে
+                // টাই: পাস/ফেল স্ট্যাটাস, ফেল কাউন্ট, Total Marks, GPA — সবই আগের জনের সমান হলে একই র‍্যাংক
                 bool isTie = prevPassed.HasValue &&
                              prevPassed == cur.IsPassed &&
                              prevFailedCount == curFailed &&
-                            prevTotal == cur.TotalMarks &&
+                             prevTotal == cur.TotalMarks &&
                              prevGpa == cur.GPA;
 
                 if (!isTie) rank = i + 1;
 
-                // ⚠️ ফেলকৃতদের জন্য MeritPosition = 0 (মেরিট নম্বর দেওয়া হয় না)
-                results[i].MeritPosition = results[i].IsPassed ? rank : 0;
+                // সবাইকে মেধাস্থান দেওয়া হচ্ছে
+                results[i].MeritPosition = rank;
 
                 prevPassed = cur.IsPassed;
                 prevFailedCount = curFailed;
                 prevTotal = cur.TotalMarks;
                 prevGpa = cur.GPA;
             }
-
             await _context.SaveChangesAsync();
         }
+
+           
+        
     }
 }
