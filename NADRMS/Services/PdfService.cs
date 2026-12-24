@@ -21,15 +21,29 @@ namespace NADRMS.Services
                         page.DefaultTextStyle(x => x.FontSize(11).FontFamily("Arial"));
 
                         // ==========================================
-                        // ১. হেডার (লোগো এবং প্রতিষ্ঠানের নাম)
+                        // ১. হেডার (লোগো, মাদ্রাসার নাম ও সেশন — সব CENTER)
                         // ==========================================
                         page.Header().Column(col =>
                         {
+                            // লোগো সেন্টারে
                             col.Item().AlignCenter().Height(70).Image("wwwroot/images/logo.png").FitHeight();
-                            col.Item().Text(transcript.MadrasahNameEn.ToUpper()).FontSize(14).Bold().ClampLines(1);
-                            col.Item().AlignCenter().Text($"Academic Transcript - {transcript.ExamName}").FontSize(12).SemiBold();
-                            col.Item().AlignCenter().Text($"Session: {transcript.Session}").FontSize(10);
 
+                            // মাদ্রাসার নাম (বড়, বোল্ড, সেন্টার)
+                            col.Item().PaddingTop(5).AlignCenter()
+                                .Text(transcript.MadrasahNameEn.ToUpper())
+                                .FontSize(16).Bold().ClampLines(1);
+
+                            // Academic Transcript - Exam Name
+                            col.Item().AlignCenter()
+                                .Text($"Academic Transcript - {transcript.ExamName}")
+                                .FontSize(12).SemiBold();
+
+                            // Session
+                            col.Item().AlignCenter()
+                                .Text($"Session: {transcript.Session}")
+                                .FontSize(10);
+
+                            // নিচের দাগ
                             col.Item().PaddingTop(10).LineHorizontal(1).LineColor(Colors.Black);
                         });
 
