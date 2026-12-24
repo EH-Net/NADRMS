@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using NADRMS.Data;
 using NADRMS.Models;
@@ -33,7 +34,6 @@ namespace NADRMS.Controllers
                 .ThenBy(c => c.Id)
                 .ToListAsync();
             ViewBag.ClassList = new SelectList(classes, "Id", "ClassName");
-
             ViewBag.SectionList = new SelectList(new List<Section>(), "Id", "SectionName");
             return View();
         }
@@ -109,10 +109,8 @@ namespace NADRMS.Controllers
             return View(model);
         }
 
-        // হেল্পার মেথড: ড্রপডাউন লোড করার জন্য
         private async Task PopulateSearchDropdowns(ResultSearchViewModel model)
         {
-            // ClassList ClassOrder অনুযায়ী সাজানো
             var classes = await _context.Classes
                 .OrderBy(c => c.ClassOrder)
                 .ThenBy(c => c.Id)
@@ -141,7 +139,6 @@ namespace NADRMS.Controllers
             model.SessionList = sessions.Select(s => new SelectListItem { Value = s, Text = s }).ToList();
         }
 
-        // AJAX: ক্লাস সিলেক্ট করলে সেকশন লোড হবে
         [HttpGet]
         [AllowAnonymous]
         public async Task<JsonResult> GetSectionsByClassForSearch(int classId)
@@ -162,12 +159,12 @@ namespace NADRMS.Controllers
             }
 
             var resultsList = await _context.ExamResults
-     .Include(er => er.Student)
-     .Include(er => er.Exam)
-     .Include(er => er.ExamResultDetails)
-     .Where(er => er.ExamId == examId &&
-                  _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-     .ToListAsync();
+                .Include(er => er.Student)
+                .Include(er => er.Exam)
+                .Include(er => er.ExamResultDetails)
+                .Where(er => er.ExamId == examId &&
+                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+                .ToListAsync();
 
             var results = resultsList
                 .OrderByDescending(er => er.IsPassed)
@@ -189,7 +186,6 @@ namespace NADRMS.Controllers
             return View(results);
         }
 
-        // AJAX: Load Sections
         [HttpGet]
         public async Task<JsonResult> GetSections(int classId)
         {
@@ -227,6 +223,7 @@ namespace NADRMS.Controllers
                 PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
                 ControllerName = setting?.ControllerName ?? "Controller of Examinations",
                 StudentName = examResult.Student?.Name ?? "",
+                StudentPhotoPath = examResult.Student?.PhotoPath,
                 FatherName = string.IsNullOrWhiteSpace(examResult.Student?.FatherName) ? "N/A" : examResult.Student.FatherName,
                 MotherName = string.IsNullOrWhiteSpace(examResult.Student?.MotherName) ? "N/A" : examResult.Student.MotherName,
                 ClassName = examResult.Student?.Class?.ClassName ?? "",
@@ -241,38 +238,26 @@ namespace NADRMS.Controllers
                 ResultStatus = examResult.IsPassed ? "PASSED" : "FAILED",
                 MeritPosition = examResult.MeritPosition,
                 FailedSubjectCount = examResult.ExamResultDetails != null
-                                     ? examResult.ExamResultDetails.Count(d => !d.IsPassed)
+                                     ? examResult.ExamResultDetails.Count(d => !d.IsPassed && d.Subject != null && !d.Subject.IsOptional)
                                      : 0,
-                Subjects = examResult.ExamResultDetails
-                    .OrderBy(erd => erd.Subject != null ? erd.Subject.SubjectOrder : 0)
-                    .Select(erd => new TranscriptDetailViewModel
-                    {
-                        //SubjectCode = erd.Subject?.SubjectCode ?? "",
-                        SubjectName = erd.Subject?.SubjectName ?? "",
-                        FullMarks = erd.FullMarks,
-                        ObtainedMarks = erd.ObtainedMarks,
-                        LetterGrade = erd.LetterGrade,
-                        GradePoint = erd.GradePoint
-                    }).ToList()
+                Rows = await BuildTranscriptRowsAsync(examResult, examResult.Student!.ClassId)
             };
 
             return View(model);
         }
 
-      
         // GET: Results/DownloadBulkTranscripts
         public async Task<IActionResult> DownloadBulkTranscripts(int examId, int classId, int sectionId)
         {
             var resultsList = await _context.ExamResults
-    .Include(er => er.Student).ThenInclude(s => s.Class)
-    .Include(er => er.Student).ThenInclude(s => s.Section)
-    .Include(er => er.Exam)
-    .Include(er => er.ExamResultDetails).ThenInclude(erd => erd.Subject)
-    .Where(er => er.ExamId == examId &&
-                 _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-    .ToListAsync();
+                .Include(er => er.Student).ThenInclude(s => s.Class)
+                .Include(er => er.Student).ThenInclude(s => s.Section)
+                .Include(er => er.Exam)
+                .Include(er => er.ExamResultDetails).ThenInclude(erd => erd.Subject)
+                .Where(er => er.ExamId == examId &&
+                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+                .ToListAsync();
 
-            // পাস আগে → ফেলকৃতদের মধ্যে কম বিষয় ফেল আগে → বেশি নম্বর আগে → বেশি GPA আগে → ছোট রোল আগে
             var results = resultsList
                 .OrderByDescending(er => er.IsPassed)
                 .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
@@ -291,45 +276,41 @@ namespace NADRMS.Controllers
                 TempData["Error"] = "No results found to download.";
                 return RedirectToAction(nameof(Index), new { examId, classId, sectionId });
             }
+
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
 
-            var transcripts = results.Select(examResult => new TranscriptViewModel
+            var transcripts = new List<TranscriptViewModel>();
+            foreach (var er in results)
             {
-                MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah",
-                MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
-                PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
-                ControllerName = setting?.ControllerName ?? "Controller of Examinations",
-                StudentName = examResult.Student?.Name ?? "",
-                FatherName = string.IsNullOrWhiteSpace(examResult.Student?.FatherName) ? "N/A" : examResult.Student.FatherName,
-                MotherName = string.IsNullOrWhiteSpace(examResult.Student?.MotherName) ? "N/A" : examResult.Student.MotherName,
-                ClassName = examResult.Student?.Class?.ClassName ?? "",
-                SectionName = examResult.Student?.Section?.SectionName ?? "",
-                Roll = examResult.Student?.Roll ?? "",
-                Session = examResult.Student?.Session ?? "",
-                ExamName = examResult.Exam?.ExamName ?? "",
-                TotalMarks = examResult.TotalMarks,
-                FullMarks = examResult.FullMarks,
-                GPA = examResult.GPA,
-                FinalGrade = examResult.FinalGrade,
-                ResultStatus = examResult.IsPassed ? "PASSED" : "FAILED",
-                MeritPosition = examResult.MeritPosition,
-                FailedSubjectCount = examResult.ExamResultDetails != null
-                                     ? examResult.ExamResultDetails.Count(d => !d.IsPassed)
-                                     : 0,
-                Subjects = examResult.ExamResultDetails
-                    .OrderBy(erd => erd.Subject != null ? erd.Subject.SubjectOrder : 0)
-                    .Select(erd => new TranscriptDetailViewModel
-                    {
-                        SubjectName = erd.Subject?.SubjectName ?? "",
-                        FullMarks = erd.FullMarks,
-                        ObtainedMarks = erd.ObtainedMarks,
-                        LetterGrade = erd.LetterGrade,
-                        GradePoint = erd.GradePoint
-                    }).ToList()
-            }).ToList();
+                transcripts.Add(new TranscriptViewModel
+                {
+                    MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah",
+                    MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
+                    PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
+                    ControllerName = setting?.ControllerName ?? "Controller of Examinations",
+                    StudentName = er.Student?.Name ?? "",
+                    StudentPhotoPath = er.Student?.PhotoPath,
+                    FatherName = string.IsNullOrWhiteSpace(er.Student?.FatherName) ? "N/A" : er.Student.FatherName,
+                    MotherName = string.IsNullOrWhiteSpace(er.Student?.MotherName) ? "N/A" : er.Student.MotherName,
+                    ClassName = er.Student?.Class?.ClassName ?? "",
+                    SectionName = er.Student?.Section?.SectionName ?? "",
+                    Roll = er.Student?.Roll ?? "",
+                    Session = er.Student?.Session ?? "",
+                    ExamName = er.Exam?.ExamName ?? "",
+                    TotalMarks = er.TotalMarks,
+                    FullMarks = er.FullMarks,
+                    GPA = er.GPA,
+                    FinalGrade = er.FinalGrade,
+                    ResultStatus = er.IsPassed ? "PASSED" : "FAILED",
+                    MeritPosition = er.MeritPosition,
+                    FailedSubjectCount = er.ExamResultDetails != null
+                                         ? er.ExamResultDetails.Count(d => !d.IsPassed && d.Subject != null && !d.Subject.IsOptional)
+                                         : 0,
+                    Rows = await BuildTranscriptRowsAsync(er, er.Student!.ClassId)
+                });
+            }
 
             var pdfBytes = _pdfService.GenerateBulkTranscriptPdf(transcripts);
-
             string fileName = $"Transcripts_{transcripts.FirstOrDefault()?.ClassName}_{transcripts.FirstOrDefault()?.SectionName}_{DateTime.Now:yyyyMMdd}.pdf";
             return File(pdfBytes, "application/pdf", fileName);
         }
@@ -343,12 +324,12 @@ namespace NADRMS.Controllers
             }
 
             var resultsList = await _context.ExamResults
-     .Include(er => er.Student)
-     .Include(er => er.Exam)
-     .Include(er => er.ExamResultDetails)
-     .Where(er => er.ExamId == examId &&
-                  _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-     .ToListAsync();
+                .Include(er => er.Student)
+                .Include(er => er.Exam)
+                .Include(er => er.ExamResultDetails)
+                .Where(er => er.ExamId == examId &&
+                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
+                .ToListAsync();
 
             var results = resultsList
                 .OrderByDescending(er => er.IsPassed)
@@ -376,7 +357,6 @@ namespace NADRMS.Controllers
             return View(results);
         }
 
-
         // GET: Results/TabulationSheet
         public async Task<IActionResult> TabulationSheet(int? examId, int? classId, int? sectionId)
         {
@@ -392,7 +372,6 @@ namespace NADRMS.Controllers
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
 
-            // ১. পরীক্ষার সাথে যুক্ত সাবজেক্টগুলো (SubjectOrder অনুযায়ী)
             var examSubjects = await _context.ExamSubjects
                 .Include(es => es.Subject)
                 .Where(es => es.ExamId == examId && es.ClassId == classId)
@@ -405,7 +384,6 @@ namespace NADRMS.Controllers
                 .ThenBy(s => s!.Id)
                 .ToList();
 
-            // ২. শিক্ষার্থীদের তালিকা (রোল অনুযায়ী)
             var studentsList = await _context.Students
                 .Where(s => s.ClassId == classId && s.SectionId == sectionId && s.Session == exam.Session)
                 .ToListAsync();
@@ -420,13 +398,11 @@ namespace NADRMS.Controllers
 
             var studentIds = students.Select(s => s.Id).ToList();
 
-            // ৩. রেজাল্ট ডেটা লোড
             var results = await _context.ExamResults
                 .Include(er => er.ExamResultDetails)
                 .Where(er => er.ExamId == examId && studentIds.Contains(er.StudentId))
                 .ToListAsync();
 
-            // ৪. নম্বর এন্ট্রির ডেটা লোড
             var marks = await _context.Marks
                 .Where(m => m.ExamId == examId && studentIds.Contains(m.StudentId))
                 .ToListAsync();
@@ -443,7 +419,6 @@ namespace NADRMS.Controllers
                 TotalStudents = students.Count
             };
 
-            // সাবজেক্ট কলাম তৈরি
             foreach (var sub in orderedSubjects)
             {
                 decimal fullMark = 0;
@@ -458,7 +433,6 @@ namespace NADRMS.Controllers
                     FullMarks = fullMark,
                     WrittenOnly = sub.WrittenOnly,
                     IsPractical = sub.IsPractical,
-                    // নতুন যোগ করুন
                     WrittenFullMark = sub.WrittenFullMark,
                     CQFullMark = sub.CQFullMark,
                     MCQFullMark = sub.MCQFullMark,
@@ -466,7 +440,6 @@ namespace NADRMS.Controllers
                 });
             }
 
-            // প্রতিটি শিক্ষার্থীর রো তৈরি
             foreach (var student in students)
             {
                 var res = results.FirstOrDefault(r => r.StudentId == student.Id);
@@ -562,9 +535,6 @@ namespace NADRMS.Controllers
                 model.Rows.Add(row);
             }
 
-           
-            // মেধাক্রম অনুযায়ী সাজানো
-            // পাস আগে → ফেলকৃতদের মধ্যে কম বিষয় ফেল আগে → বেশি নম্বর আগে → বেশি GPA আগে → ছোট রোল আগে
             model.Rows = model.Rows
                 .OrderByDescending(r => r.IsPassed)
                 .ThenBy(r => r.IsPassed ? 0 : r.FailedSubjectCount)
@@ -581,6 +551,134 @@ namespace NADRMS.Controllers
                 model.PassPercentage = Math.Round((decimal)model.PassedAll * 100 / model.Appeared, 2);
 
             return View(model);
+        }
+
+        // ============================================================
+        // Transcript-এর জন্য Rows তৈরি করার হেল্পার
+        // ============================================================
+        private async Task<List<TranscriptRowItem>> BuildTranscriptRowsAsync(ExamResult examResult, int classId)
+        {
+            var rows = new List<TranscriptRowItem>();
+
+            var details = examResult.ExamResultDetails
+                .Where(d => d.Subject != null)
+                .OrderBy(d => d.Subject!.SubjectOrder)
+                .ThenBy(d => d.SubjectId)
+                .ToList();
+
+            var marks = await _context.Marks
+                .Where(m => m.StudentId == examResult.StudentId && m.ExamId == examResult.ExamId)
+                .ToListAsync();
+
+            var gradingScale = await _context.GradingScales
+                .Include(gs => gs.GradeRanges)
+                .FirstOrDefaultAsync();
+
+            var groups = details.GroupBy(d =>
+                string.IsNullOrWhiteSpace(d.Subject!.PaperGroup)
+                    ? $"SINGLE_{d.SubjectId}"
+                    : $"GROUP_{d.Subject!.PaperGroup}");
+
+            foreach (var g in groups)
+            {
+                var list = g.OrderBy(x => x.Subject!.PaperNo).ToList();
+                var first = list[0];
+                var sub1 = first.Subject!;
+
+                if (list.Count == 1 || string.IsNullOrWhiteSpace(sub1.PaperGroup))
+                {
+                    // ===== একক বিষয় =====
+                    var m = marks.FirstOrDefault(x => x.SubjectId == sub1.Id);
+
+                    rows.Add(new TranscriptRowItem
+                    {
+                        IsTwoPaper = false,
+                        IsOptional = sub1.IsOptional,
+                        SubjectCode = sub1.SubjectCode ?? "",
+                        FullMarks = first.FullMarks,
+                        SubjectName = sub1.SubjectName,
+                        TheoryFirst = GetTheory(m, sub1),
+                        MCQFirst = GetMCQ(m, sub1),
+                        PracFirst = GetPrac(m, sub1),
+                        Total = first.ObtainedMarks,
+                        Grade = first.LetterGrade,
+                        GradePoint = first.GradePoint
+                    });
+                }
+                else
+                {
+                    // ===== দুই পত্রের গ্রুপ =====
+                    var d1 = list[0];
+                    var d2 = list[1];
+                    var s1 = d1.Subject!;
+                    var s2 = d2.Subject!;
+
+                    var m1 = marks.FirstOrDefault(x => x.SubjectId == s1.Id);
+                    var m2 = marks.FirstOrDefault(x => x.SubjectId == s2.Id);
+
+                    decimal combinedFull = d1.FullMarks + d2.FullMarks;
+                    decimal combinedObtained = d1.ObtainedMarks + d2.ObtainedMarks;
+
+                    string combinedGrade = "F";
+                    decimal combinedGP = 0;
+
+                    if (combinedFull > 0 && gradingScale != null)
+                    {
+                        decimal pct = combinedObtained / combinedFull * 100m;
+                        var gr = gradingScale.GradeRanges
+                            .FirstOrDefault(r => pct >= r.MinPercentage && pct <= r.MaxPercentage);
+                        combinedGrade = gr?.LetterGrade ?? "F";
+                        combinedGP = gr?.GradePoint ?? 0;
+                    }
+
+                    rows.Add(new TranscriptRowItem
+                    {
+                        IsTwoPaper = true,
+                        IsOptional = s1.IsOptional,
+                        FirstPaperCode = s1.SubjectCode ?? "",
+                        SecondPaperCode = s2.SubjectCode ?? "",
+                        FullMarks = combinedFull,
+                        FirstPaperName = s1.SubjectName,
+                        SecondPaperName = s2.SubjectName,
+                        TheoryFirst = GetTheory(m1, s1),
+                        TheorySecond = GetTheory(m2, s2),
+                        MCQFirst = GetMCQ(m1, s1),
+                        MCQSecond = GetMCQ(m2, s2),
+                        PracFirst = GetPrac(m1, s1),
+                        PracSecond = GetPrac(m2, s2),
+                        Total = combinedObtained,
+                        Grade = combinedGrade,
+                        GradePoint = combinedGP
+                    });
+                }
+            }
+
+            return rows;
+        }
+
+        private string? GetTheory(Mark? m, Subject s)
+        {
+            if (m == null) return null;
+            if (s.WrittenOnly) return m.WrittenMark?.ToString("0.##");
+            return m.CQMark?.ToString("0.##");
+        }
+
+        private string? GetMCQ(Mark? m, Subject s)
+        {
+            // বিষয়ে MCQ না থাকলে (MCQFullMark = 0) → "-" দেখাবে
+            if (s.MCQFullMark <= 0) return "-";
+
+            if (m == null) return "-";
+            return (m.MCQMark ?? 0).ToString("0.##");
+        }
+
+        private string? GetPrac(Mark? m, Subject s)
+        {
+            // বিষয়ে Practical না থাকলে (PracticalFullMark = 0 বা IsPractical = false) → "-" দেখাবে
+            if (!s.IsPractical || s.PracticalFullMark <= 0) return "-";
+
+            if (m == null) return "-";
+            return (m.PracticalMark ?? 0).ToString("0.##");
         }
     }
 }

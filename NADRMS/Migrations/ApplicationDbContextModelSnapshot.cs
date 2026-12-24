@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222110634_UpdateExamRoomMixedClasses";
+    public override string LastMigrationId => "20261224024336_AddStudentPhoto";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -196,9 +196,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int?>("CenterSeatClassId")
                     .HasColumnType("int");
 
-                b.Property<int?>("ClassId")
-                    .HasColumnType("int");
-
                 b.Property<int>("ExamId")
                     .HasColumnType("int");
 
@@ -206,9 +203,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("int");
 
                 b.Property<int?>("LeftSeatClassId")
-                    .HasColumnType("int");
-
-                b.Property<int>("MiddleBenches")
                     .HasColumnType("int");
 
                 b.Property<string>("Remarks")
@@ -223,8 +217,8 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("RoomName")
                     .IsRequired()
-                    .HasMaxLength(100)
-                    .HasColumnType("nvarchar(100)");
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
 
                 b.Property<string>("RoomType")
                     .IsRequired()
@@ -237,8 +231,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.HasIndex("CenterSeatClassId");
-
-                b.HasIndex("ClassId");
 
                 b.HasIndex("ExamId");
 
@@ -512,6 +504,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(100)
                     .HasColumnType("nvarchar(100)");
 
+                b.Property<string>("PhotoPath")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
                 b.Property<string>("Roll")
                     .IsRequired()
                     .HasMaxLength(20)
@@ -555,12 +551,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("ClassId")
                     .HasColumnType("int");
 
-                b.Property<DateTime?>("CreatedAt")
-                    .HasColumnType("datetime2");
-
-                b.Property<string>("CreatedBy")
-                    .HasColumnType("nvarchar(max)");
-
                 b.Property<string>("Group")
                     .HasMaxLength(50)
                     .HasColumnType("nvarchar(50)");
@@ -574,8 +564,19 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("MCQFullMark")
                     .HasColumnType("int");
 
+                b.Property<string>("PaperGroup")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<int>("PaperNo")
+                    .HasColumnType("int");
+
                 b.Property<int>("PracticalFullMark")
                     .HasColumnType("int");
+
+                b.Property<string>("SubjectCode")
+                    .HasMaxLength(10)
+                    .HasColumnType("nvarchar(10)");
 
                 b.Property<string>("SubjectName")
                     .IsRequired()
@@ -584,12 +585,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("SubjectOrder")
                     .HasColumnType("int");
-
-                b.Property<DateTime?>("UpdatedAt")
-                    .HasColumnType("datetime2");
-
-                b.Property<string>("UpdatedBy")
-                    .HasColumnType("nvarchar(max)");
 
                 b.Property<int>("WrittenFullMark")
                     .HasColumnType("int");
@@ -743,11 +738,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .HasForeignKey("CenterSeatClassId")
                     .OnDelete(DeleteBehavior.Restrict);
 
-                b.HasOne("NADRMS.Models.Classes", "Class")
-                    .WithMany()
-                    .HasForeignKey("ClassId")
-                    .OnDelete(DeleteBehavior.Restrict);
-
                 b.HasOne("NADRMS.Models.Exam", "Exam")
                     .WithMany()
                     .HasForeignKey("ExamId")
@@ -765,8 +755,6 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Restrict);
 
                 b.Navigation("CenterSeatClass");
-
-                b.Navigation("Class");
 
                 b.Navigation("Exam");
 

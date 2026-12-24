@@ -5,6 +5,8 @@ using Microsoft.EntityFrameworkCore;
 using NADRMS.Data;
 using NADRMS.Models;
 using NADRMS.Services;
+using Microsoft.AspNetCore.Hosting;
+
 
 namespace NADRMS.Controllers
 {
@@ -13,11 +15,14 @@ namespace NADRMS.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IActivityLogService _logService;
+        private readonly IWebHostEnvironment _env;
 
-        public StudentsController(ApplicationDbContext context, IActivityLogService logService)
+
+        public StudentsController(ApplicationDbContext context, IActivityLogService logService, IWebHostEnvironment env)
         {
             _context = context;
             _logService = logService;
+            _env = env;
         }
 
         // GET: Students (With Search Filter)
@@ -76,7 +81,31 @@ namespace NADRMS.Controllers
 
             return View(students);
         }
+        private async Task<string?> SavePhotoAsync(IFormFile? photoFile)
+        {
+            if (photoFile == null || photoFile.Length == 0) return null;
 
+            // ফোল্ডার তৈরি
+            string uploadsFolder = Path.Combine(_env.WebRootPath, "images", "students");
+            if (!Directory.Exists(uploadsFolder))
+                Directory.CreateDirectory(uploadsFolder);
+
+            // এক্সটেনশন চেক
+            string ext = Path.GetExtension(photoFile.FileName).ToLower();
+            string[] allowed = { ".jpg", ".jpeg", ".png", ".webp" };
+            if (!allowed.Contains(ext)) return null;
+
+            // ফাইলের নাম (unique)
+            string fileName = $"{Guid.NewGuid():N}{ext}";
+            string filePath = Path.Combine(uploadsFolder, fileName);
+
+            using (var stream = new FileStream(filePath, FileMode.Create))
+            {
+                await photoFile.CopyToAsync(stream);
+            }
+
+            return $"/images/students/{fileName}";
+        }
         // GET: Students/Create
         public IActionResult Create()
         {
@@ -104,7 +133,7 @@ namespace NADRMS.Controllers
                     PopulateDropDowns(model);
                     return View(model);
                 }
-
+                string? photoPath = await SavePhotoAsync(model.PhotoFile);
                 var student = new Student
                 {
                     Name = model.Name,
@@ -116,6 +145,7 @@ namespace NADRMS.Controllers
                     Roll = model.Roll,
                     Session = model.Session,
                     Group = model.Group,
+                    PhotoPath = photoPath, // <-- নতুন যোগ
                     CreatedBy = User.Identity?.Name,
                     CreatedAt = DateTime.Now
                 };
@@ -150,7 +180,8 @@ namespace NADRMS.Controllers
                 SectionId = student.SectionId,
                 Roll = student.Roll,
                 Session = student.Session,
-                Group = student.Group
+                Group = student.Group,
+                ExistingPhotoPath = student.PhotoPath // <-- নতুন
             };
 
             PopulateDropDowns(model);
@@ -185,11 +216,28 @@ namespace NADRMS.Controllers
                         return View(model);
                     }
 
-                    // সব ফিল্ড আপডেট করা (পিতা-মাতার নামসহ)
+                  
+                    // পুরোনো ছবি থাকলে রাখা, নতুন দিলে রিপ্লেস
+                    if (model.PhotoFile != null && model.PhotoFile.Length > 0)
+                    {
+                        string? newPhoto = await SavePhotoAsync(model.PhotoFile);
+                        if (!string.IsNullOrEmpty(newPhoto))
+                        {
+                            // পুরোনো ফাইল ডিলিট
+                            if (!string.IsNullOrEmpty(student.PhotoPath))
+                            {
+                                string oldFile = Path.Combine(_env.WebRootPath, student.PhotoPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+                                if (System.IO.File.Exists(oldFile))
+                                    System.IO.File.Delete(oldFile);
+                            }
+                            student.PhotoPath = newPhoto;
+                        }
+                    }                    
+                   
                     student.Name = model.Name;
                     student.FatherName = model.FatherName;
                     student.MotherName = model.MotherName;
-                    student.Gender = model.Gender; // <-- নতুন যোগ করুন
+                    student.Gender = model.Gender; 
                     student.ClassId = model.ClassId;
                     student.SectionId = model.SectionId;
                     student.Roll = model.Roll;

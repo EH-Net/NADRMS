@@ -4,21 +4,44 @@
     ViewData["Title"] = "Academic Transcript";
 }
 
-<div class="max-w-4xl mx-auto mt-8 bg-white p-8 shadow-lg border border-gray-300 print-container">
-    
-    <!-- Header Section with Logo (Centered) -->
-    <div class="flex flex-col items-center justify-center mb-6 border-b-2 border-black pb-4 text-center">
-               
-        <!-- Text Info -->
-        <div>
-            <h1 class="text-xl md:text-2xl lg:text-3xl font-bold text-gray-900 uppercase tracking-tight whitespace-nowrap">@Model.MadrasahNameEn.ToUpper()</h1>            <!-- Logo -->
-            <div class="mb-3 mt-2">
-                <img src="~/images/logo.png" alt="Madrasa Logo" class="h-20 w-20 md:h-24 md:w-24 object-contain mx-auto" />
-            </div>
-            <p class="text-md md:text-lg text-gray-700 mt-1">Academic Transcript - @Model.ExamName</p>
-            <p class="text-sm text-gray-600">Session: @Model.Session</p>
+<div class="max-w-4xl mx-auto mt-8 bg-white p-8 shadow-lg border border-gray-300 print-container">    
+   
+    <!-- TOP HEADER WITH PHOTO -->
+    <div class="grid grid-cols-12 gap-3 items-start mb-4 pb-3 border-b-2 border-slate-800">
+
+        <!-- Left: Student Photo -->
+        <div class="col-span-2 flex justify-start">
+            @if (!string.IsNullOrEmpty(Model.StudentPhotoPath))
+            {
+                <img src="@Model.StudentPhotoPath" alt="Student Photo"
+                     class="w-24 h-28 object-cover border-2 border-slate-700 rounded shadow-sm" />
+            }
+            else
+            {
+                <div class="w-24 h-28 border-2 border-dashed border-slate-400 rounded flex items-center justify-center text-[10px] text-slate-400 text-center">
+                    Student<br />Photo
+                </div>
+            }
         </div>
 
+        <!-- Center: Logo, Institution Name, Transcript title -->
+        <div class="col-span-8 text-center">
+            <img src="~/images/logo.png" alt="Logo" class="h-16 w-16 mx-auto object-contain" />
+            <h1 class="text-xl md:text-2xl font-bold text-slate-900 uppercase leading-tight whitespace-nowrap mt-1">
+                @Model.MadrasahNameEn
+            </h1>
+            <p class="text-xs text-slate-600">@Model.MadrasahNameBn</p>
+            <div class="inline-block border-2 border-slate-800 px-5 py-0.5 mt-1 text-sm font-bold tracking-wider">
+                ACADEMIC TRANSCRIPT
+            </div>
+            <p class="text-sm font-semibold text-slate-800 mt-1">@Model.ExamName</p>
+            <p class="text-xs text-slate-600">Session: @Model.Session</p>
+        </div>
+
+        <!-- Right: Grading Scale (ঐচ্ছিক) -->
+        <div class="col-span-2 flex justify-end">
+            <!-- এখানে Grading Scale টেবিল থাকলে বসান -->
+        </div>
     </div>
    
     <!-- Student Info Section -->
@@ -50,43 +73,128 @@
             </p>
         </div>
     </div>
-
-    <!-- Marks Table Section -->
-    <div class="mb-6">
-        <table class="w-full border-collapse border border-black text-sm">
+    
+    <!-- MARKS TABLE (Two-Paper Grouped Format with Subject Code & Full Marks) -->
+    <div class="mb-4 overflow-x-auto">
+        <table class="w-full border-collapse border border-slate-700 text-[12px]">
             <thead>
-                <tr class="bg-gray-200 text-gray-900">
-                    <th class="border border-black px-2 py-1 text-left w-12">SL</th>
-                    <th class="border border-black px-2 py-1 text-left">Subject Name</th>
-                    <th class="border border-black px-2 py-1 text-center w-24">Full Marks</th>
-                    <th class="border border-black px-2 py-1 text-center w-24">Obtained Marks</th>
-                    <th class="border border-black px-2 py-1 text-center w-20">Letter Grade</th>
-                    <th class="border border-black px-2 py-1 text-center w-20">Grade Point</th>
+                <tr class="bg-green-100 text-slate-900 uppercase text-[11px]">
+                    <th class="border border-slate-700 px-2 py-1 text-left w-24">Subject Code</th>
+                    <th class="border border-slate-700 px-2 py-1 text-left w-52">Subject Name</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-16">Full Marks</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-16">Theory/CQ</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-14">MCQ</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-16">Practical</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-16">Total</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-14">Grade</th>
+                    <th class="border border-slate-700 px-2 py-1 text-center w-14">Grade Point</th>
                 </tr>
             </thead>
             <tbody>
-                @for (int i = 0; i < Model.Subjects.Count; i++)
+                @foreach (var row in Model.Rows)
                 {
-                    var item = Model.Subjects[i];
-                    <tr>
-                        <td class="border border-black px-2 py-1 text-center">@(i + 1)</td>
-                        <td class="border border-black px-2 py-1">@item.SubjectName</td>
-                        <td class="border border-black px-2 py-1 text-center">@item.FullMarks</td>
-                        <td class="border border-black px-2 py-1 text-center font-semibold">@item.ObtainedMarks</td>
-                        <td class="border border-black px-2 py-1 text-center font-bold @(item.LetterGrade == "F" ? "text-red-600" : "")">@item.LetterGrade</td>
-                        <td class="border border-black px-2 py-1 text-center">@item.GradePoint.ToString("0.00")</td>
+                    <tr class="hover:bg-slate-50">
+                        <!-- Subject Code -->
+                        <td class="border border-slate-700 px-2 py-1 text-center text-[11px] leading-tight">
+                            @if (row.IsTwoPaper)
+                            {
+                                <div>@(string.IsNullOrWhiteSpace(row.FirstPaperCode) ? "-" : row.FirstPaperCode)</div>
+                                <div>@(string.IsNullOrWhiteSpace(row.SecondPaperCode) ? "-" : row.SecondPaperCode)</div>
+                            }
+                            else
+                            {
+                                <span>@(string.IsNullOrWhiteSpace(row.SubjectCode) ? "-" : row.SubjectCode)</span>
+                            }
+                        </td>
+
+                        <!-- Subject Name -->
+                        <td class="border border-slate-700 px-2 py-1">
+                            @if (row.IsTwoPaper)
+                            {
+                                <div>@row.FirstPaperName</div>
+                                <div>@row.SecondPaperName</div>
+                            }
+                            else
+                            {
+                                <span class="font-semibold">@row.SubjectName</span>
+                            }
+                            @if (row.IsOptional)
+                            {
+                                <span class="text-[11px] font-bold text-blue-800"> (4th Subject)</span>
+                            }
+                        </td>
+
+                        <!-- Full Marks -->
+                        <td class="border border-slate-700 px-2 py-1 text-center font-bold">
+                            @row.FullMarks.ToString("0.##")
+                        </td>
+
+                        <!-- Theory/CQ -->
+                        <td class="border border-slate-700 px-2 py-1 text-center">
+                            @if (row.IsTwoPaper)
+                            {
+                                <div>@row.TheoryFirst</div>
+                                <div>@row.TheorySecond</div>
+                            }
+                            else
+                            {
+                                <span>@row.TheoryFirst</span>
+                            }
+                        </td>
+
+                        <!-- MCQ -->
+                        <td class="border border-slate-700 px-2 py-1 text-center">
+                            @if (row.IsTwoPaper)
+                            {
+                                <div>@row.MCQFirst</div>
+                                <div>@row.MCQSecond</div>
+                            }
+                            else
+                            {
+                                <span>@row.MCQFirst</span>
+                            }
+                        </td>
+
+                        <!-- Prac/CA -->
+                        <td class="border border-slate-700 px-2 py-1 text-center">
+                            @if (row.IsTwoPaper)
+                            {
+                                <div>@row.PracFirst</div>
+                                <div>@row.PracSecond</div>
+                            }
+                            else
+                            {
+                                <span>@row.PracFirst</span>
+                            }
+                        </td>
+
+                       
+                        <!-- Total -->
+                        <td class="border border-slate-700 px-2 py-1 text-center font-bold align-middle">
+                            @row.Total.ToString("0.##")
+                        </td>
+
+                        <!-- Grade -->
+                        <td class="border border-slate-700 px-2 py-1 text-center font-bold align-middle @(row.Grade == "F" ? "text-red-600" : "")">
+                            @row.Grade
+                        </td>
+
+                        <!-- GP -->
+                        <td class="border border-slate-700 px-2 py-1 text-center font-bold align-middle">
+                            @row.GradePoint.ToString("0.00")
+                        </td>
                     </tr>
                 }
-            </tbody>
-            <tfoot>
-                <tr class="bg-gray-100 font-bold">
-                    <td colspan="2" class="border border-black px-2 py-1 text-right">Total:</td>
-                    <td class="border border-black px-2 py-1 text-center">@Model.FullMarks</td>
-                    <td class="border border-black px-2 py-1 text-center">@Model.TotalMarks</td>
-                    <td class="border border-black px-2 py-1 text-center">-</td>
-                    <td class="border border-black px-2 py-1 text-center">-</td>
+
+                <!-- Total Row (সঠিক colspan) -->
+                <tr class="bg-green-50 font-bold">                   
+                    <td class="border border-slate-700 px-2 py-1 text-right" colspan="2">Full Marks</td>
+                    <td class="border border-slate-700 px-2 py-1 text-center">@Model.FullMarks.ToString("0")</td>
+                    <td class="border border-slate-700 px-2 py-1 text-right" colspan="3">Total Obtained</td>
+                    <td class="border border-slate-700 px-2 py-1 text-center">@Model.TotalMarks.ToString("0")</td>
+                    <td class="border border-slate-700 px-2 py-1 text-right" colspan="2">GPA: @Model.GPA.ToString("0.00")</td>
                 </tr>
-            </tfoot>
+            </tbody>
         </table>
     </div>
     <!-- Footer Signature Area -->
@@ -98,7 +206,7 @@
             <div class="w-48 pt-1 mx-auto">@Model.ControllerName</div>
             <div class="border-t border-black w-48 pt-1">Controller of Examinations</div>
         </div>
-    </div>             
+    </div>
     
     <!-- Action Buttons -->
     <div class="mb-4 flex justify-end space-x-3 no-print pt-7">

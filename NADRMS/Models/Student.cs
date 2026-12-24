@@ -40,6 +40,10 @@ namespace NADRMS.Models
         [StringLength(50)]
         [Display(Name = "Group")]
         public string? Group { get; set; } // Science, Arts, Commerce, General
+
+        [StringLength(255)]
+        [Display(Name = "Photo Path")]
+        public string? PhotoPath { get; set; } // যেমন: /images/students/2501.jpg
         public string? CreatedBy { get; set; }
         public DateTime? CreatedAt { get; set; } = DateTime.Now;
         public string? UpdatedBy { get; set; }

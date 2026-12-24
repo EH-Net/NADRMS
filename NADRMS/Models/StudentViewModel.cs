@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.AspNetCore.Http;
 
 namespace NADRMS.Models
 {
@@ -44,6 +45,11 @@ namespace NADRMS.Models
         public string Session { get; set; } = string.Empty;
         [Display(Name = "Group")]
         public string? Group { get; set; }
+
+        [Display(Name = "Student Photo")]
+        public IFormFile? PhotoFile { get; set; }
+
+        public string? ExistingPhotoPath { get; set; }
 
         // Dropdown Lists
         public IEnumerable<SelectListItem>? ClassList { get; set; }

@@ -68,7 +68,15 @@
             {
                 <tr class="border-b border-gray-200 hover:bg-gray-100">
                     <td class="py-3 px-6 text-center font-medium">@index</td>
-                    <td class="py-3 px-6 text-left whitespace-nowrap font-medium">@item.SubjectName</td>
+                    <td class="py-3 px-6 text-left whitespace-nowrap font-medium">
+                        @item.SubjectName
+                        @if (!string.IsNullOrWhiteSpace(item.PaperGroup))
+                        {
+                            <span class="text-xs text-blue-700 font-bold ml-1">
+                                [@(item.PaperNo == 1 ? "1st" : "2nd") Paper]
+                            </span>
+                        }
+                    </td>
                     <td class="py-3 px-6 text-left">@(item.Class?.ClassName)</td>
                     <td class="py-3 px-6 text-center">
                         @if (item.IsOptional)
