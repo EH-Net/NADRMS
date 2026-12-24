@@ -1,8 +1,8 @@
-﻿using NADRMS.Models;
+﻿using Microsoft.AspNetCore.Hosting;
+using NADRMS.Models;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
-using Microsoft.AspNetCore.Hosting;
 
 namespace NADRMS.Services
 {
@@ -14,188 +14,278 @@ namespace NADRMS.Services
         {
             _env = env;
         }
-        private byte[]? LoadStudentPhoto(string? photoPath)
-        {
-            if (string.IsNullOrWhiteSpace(photoPath)) return null;
 
-            string fullPath = Path.Combine(_env.WebRootPath, photoPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
-            if (!System.IO.File.Exists(fullPath)) return null;
-
-            return System.IO.File.ReadAllBytes(fullPath);
-        }
         public byte[] GenerateBulkTranscriptPdf(List<TranscriptViewModel> transcripts)
         {
             var document = Document.Create(container =>
             {
-                foreach (var transcript in transcripts)
+                foreach (var t in transcripts)
                 {
                     container.Page(page =>
                     {
                         page.Size(PageSizes.A4);
-                        page.Margin(1.5f, Unit.Centimetre);
+                        page.Margin(10, Unit.Millimetre);
                         page.PageColor(Colors.White);
-                        page.DefaultTextStyle(x => x.FontSize(11).FontFamily("Arial"));
+                        page.DefaultTextStyle(x => x.FontSize(9).FontFamily("Arial"));
 
-                        // ==========================================
-                        // ১. হেডার (লোগো, মাদ্রাসার নাম ও সেশন — সব CENTER)
-                        // ==========================================
-                        page.Header().Column(col =>
+                        // ============================================================
+                        // HEADER
+                        // ============================================================
+                        page.Header().BorderBottom(1.5f).BorderColor(Colors.Black).PaddingBottom(5).Row(row =>
                         {
-                            col.Item().Row(row =>
+                            // Left: Student Photo
+                            var photoBytes = LoadStudentPhoto(t.StudentPhotoPath);
+                            if (photoBytes != null)
                             {
-                                // Left: Student Photo
-                                var photoBytes = LoadStudentPhoto(transcript.StudentPhotoPath);
-                                if (photoBytes != null)
-                                {
-                                    row.ConstantItem(70).Height(85).Image(photoBytes).FitArea();
-                                }
-                                else
-                                {
-                                    row.ConstantItem(70).Height(85).Border(1).BorderColor(Colors.Grey.Medium)
-                                       .AlignCenter().AlignMiddle().Text("Student\nPhoto").FontSize(8).FontColor(Colors.Grey.Medium);
-                                }
+                                row.ConstantItem(62).Height(72).Image(photoBytes).FitArea();
+                            }
+                            else
+                            {
+                                row.ConstantItem(62).Height(72)
+                                    .Border(1).BorderColor(Colors.Grey.Medium)
+                                    .AlignCenter().AlignMiddle()
+                                    .Text("Student\nPhoto").FontSize(7).FontColor(Colors.Grey.Medium);
+                            }
 
-                                // Middle: Logo + Name + Transcript Title
-                                row.RelativeItem().AlignCenter().Column(c =>
-                                {
-                                    c.Item().AlignCenter().Height(45).Image("wwwroot/images/logo.png").FitHeight();
-                                    c.Item().AlignCenter().Text(transcript.MadrasahNameEn.ToUpper()).FontSize(14).Bold().ClampLines(1);
-                                    c.Item().AlignCenter().Text(transcript.MadrasahNameBn).FontSize(10);
-                                    c.Item().AlignCenter().Text("ACADEMIC TRANSCRIPT").FontSize(11).Bold();
-                                    c.Item().AlignCenter().Text($"{transcript.ExamName}").FontSize(10).SemiBold();
-                                    c.Item().AlignCenter().Text($"Session: {transcript.Session}").FontSize(9);
-                                });
-
-                                // Right: Empty or Grading Scale
-                                row.ConstantItem(70);
+                            // Center: Logo + Name + Transcript Title
+                            row.RelativeItem().AlignCenter().Column(c =>
+                            {
+                                c.Item().AlignCenter().Height(38).Image("wwwroot/images/logo.png").FitHeight();
+                                c.Item().AlignCenter().PaddingTop(2)
+                                    .Text(t.MadrasahNameEn.ToUpper()).FontSize(13).Bold();
+                                c.Item().AlignCenter().Text(t.MadrasahNameBn).FontSize(9);
+                                c.Item().AlignCenter().PaddingTop(2)
+                                    .Border(1.5f).BorderColor(Colors.Black)
+                                    .PaddingHorizontal(10).PaddingVertical(2)
+                                    .Text("ACADEMIC TRANSCRIPT").FontSize(10).Bold();
+                                c.Item().AlignCenter().PaddingTop(2).Text(t.ExamName).FontSize(10).SemiBold();
+                                c.Item().AlignCenter().Text($"Session: {t.Session}").FontSize(8);
                             });
+                            
                         });
 
-                        // ==========================================
-                        // ২. কন্টেন্ট (শিক্ষার্থীর তথ্য ও মার্কস টেবিল)
-                        // ==========================================
-                        page.Content().PaddingVertical(10).Column(col =>
+                        // ============================================================
+                        // CONTENT
+                        // ============================================================
+                        page.Content().PaddingTop(8).Column(col =>
                         {
-                            // শিক্ষার্থীর তথ্য (২ কলামে)
+                       
+                            // ---------- Student Info ----------
                             col.Item().Row(row =>
                             {
                                 row.RelativeItem().Column(c =>
                                 {
-                                    c.Item().Text($"Name of Student: {transcript.StudentName}").Bold();
-                                    c.Item().Text($"Father's Name: {transcript.FatherName}");
-                                    c.Item().Text($"Mother's Name: {transcript.MotherName}");
-                                    c.Item().Text($"Class: {transcript.ClassName}");
-                                });
-                                row.RelativeItem().Column(c =>
-                                {
-                                    c.Item().Text($"Roll No: {transcript.Roll}").Bold();
-                                    c.Item().Text($"Section: {transcript.SectionName}");
-                                    c.Item().Text($"Merit Position: {(transcript.MeritPosition > 0 ? transcript.MeritPosition.ToString() : "N/A")}");
-
-                                    // Result Status ও GPA
                                     c.Item().Text(text =>
                                     {
-                                        text.Span("Result Status: ").Bold();
-                                        text.Span(transcript.ResultStatus).Bold().FontColor(transcript.ResultStatus == "PASSED" ? Colors.Green.Darken2 : Colors.Red.Darken2);
-                                        text.Span($" [GPA: {transcript.GPA:0.00}]").Bold().FontColor(Colors.Blue.Darken2);
+                                        text.Span("Name of Student: ").Bold().FontSize(9);
+                                        text.Span(t.StudentName).FontSize(9);
+                                    });
+
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Father's Name: ").Bold().FontSize(9);
+                                        text.Span(t.FatherName).FontSize(9);
+                                    });
+
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Mother's Name: ").Bold().FontSize(9);
+                                        text.Span(t.MotherName).FontSize(9);
+                                    });
+
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Class: ").Bold().FontSize(9);
+                                        text.Span(t.ClassName).FontSize(9);
+                                    });
+                                });
+
+                                row.RelativeItem().Column(c =>
+                                {
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Roll No: ").Bold().FontSize(9);
+                                        text.Span(t.Roll).FontSize(9);
+                                    });
+
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Section: ").Bold().FontSize(9);
+                                        text.Span(t.SectionName).FontSize(9);
+                                    });
+
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Merit Position: ").Bold().FontSize(9);
+                                        text.Span(t.MeritPosition > 0 ? t.MeritPosition.ToString() : "N/A").FontSize(9);
+                                    });
+
+                                    c.Item().Text(text =>
+                                    {
+                                        text.Span("Result Status: ").Bold().FontSize(9);
+                                        text.Span(t.ResultStatus).Bold().FontSize(9)
+                                            .FontColor(t.ResultStatus == "PASSED" ? Colors.Green.Darken2 : Colors.Red.Darken2);
+                                        text.Span($" [GPA : {t.GPA:0.00}]").Bold().FontSize(9).FontColor(Colors.Blue.Darken2);
                                     });
                                 });
                             });
 
-                            col.Item().PaddingTop(15);
-                            // MARK TABLE
+                            col.Item().PaddingTop(10);
+
+                            // ---------- MARKS TABLE ----------
                             col.Item().Table(table =>
                             {
                                 table.ColumnsDefinition(columns =>
                                 {
-                                    columns.RelativeColumn(3);   // Subject
-                                    columns.ConstantColumn(45);  // Theory
-                                    //columns.ConstantColumn(45);  // Full Marks
-                                    columns.ConstantColumn(40);  // MCQ
-                                    columns.ConstantColumn(45);  // Prac
-                                    columns.ConstantColumn(45);  // Total
-                                    columns.ConstantColumn(40);  // Grade
-                                    columns.ConstantColumn(40);  // GP
+                                    columns.ConstantColumn(44);   // Code
+                                    columns.RelativeColumn(3);    // Subject Name
+                                    columns.ConstantColumn(38);   // Full Marks
+                                    columns.ConstantColumn(40);   // Theory
+                                    columns.ConstantColumn(34);   // MCQ
+                                    columns.ConstantColumn(40);   // Practical
+                                    columns.ConstantColumn(38);   // Total
+                                    columns.ConstantColumn(34);   // Grade
+                                    columns.ConstantColumn(38);   // GP
                                 });
 
+                                // Header
                                 table.Header(header =>
                                 {
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).Text("SUBJECT NAME").Bold();
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("THEORY").Bold();
-                                    //header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("FULL MARKS").Bold();
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("MCQ").Bold();
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("PRAC/CA").Bold();
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("TOTAL").Bold();
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("GRADE").Bold();
-                                    header.Cell().Border(1).Background(Colors.Green.Lighten4).Padding(4).AlignCenter().Text("GP").Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("SUBJECT\nCODE").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("SUBJECT NAME").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("FULL\nMARKS").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("THEORY/CQ").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("MCQ").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("PRACTICAL").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("TOTAL").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("GRADE").FontSize(7).Bold();
+                                    header.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten4).Padding(3).AlignCenter().Text("GRADE\nPOINT").FontSize(7).Bold();
                                 });
 
-                                foreach (var row in transcript.Rows)
+                                // Rows
+                                foreach (var row in t.Rows)
                                 {
-                                    table.Cell().Border(1).Padding(4).Column(c =>
+                                    // Code
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().Column(c =>
                                     {
                                         if (row.IsTwoPaper)
                                         {
-                                            c.Item().Text(row.FirstPaperName);
-                                            c.Item().Text(row.SecondPaperName);
+                                            c.Item().Text(string.IsNullOrWhiteSpace(row.FirstPaperCode) ? "-" : row.FirstPaperCode).FontSize(8);
+                                            c.Item().Text(string.IsNullOrWhiteSpace(row.SecondPaperCode) ? "-" : row.SecondPaperCode).FontSize(8);
                                         }
                                         else
                                         {
-                                            c.Item().Text(row.SubjectName).SemiBold();
+                                            c.Item().Text(string.IsNullOrWhiteSpace(row.SubjectCode) ? "-" : row.SubjectCode).FontSize(8);
+                                        }
+                                    });
+
+                                    // Subject Name
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).Column(c =>
+                                    {
+                                        if (row.IsTwoPaper)
+                                        {
+                                            c.Item().Text(row.FirstPaperName).FontSize(8);
+                                            c.Item().Text(row.SecondPaperName).FontSize(8);
+                                        }
+                                        else
+                                        {
+                                            c.Item().Text(row.SubjectName).FontSize(8).SemiBold();
                                         }
                                         if (row.IsOptional)
-                                            c.Item().Text("(4th Subject)").Bold().FontColor(Colors.Blue.Darken2);
+                                            c.Item().Text("(4th Subject)").FontSize(7).Bold().FontColor(Colors.Blue.Darken2);
                                     });
 
-                                    table.Cell().Border(1).Padding(4).AlignCenter().Column(c =>
+                                    // Full Marks
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().AlignMiddle()
+                                        .Text(row.FullMarks.ToString("0.##")).FontSize(8).Bold();
+
+                                    // Theory
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().Column(c =>
                                     {
-                                        if (row.IsTwoPaper) { c.Item().Text(row.TheoryFirst ?? "-"); c.Item().Text(row.TheorySecond ?? "-"); }
-                                        else c.Item().Text(row.TheoryFirst ?? "-");
+                                        if (row.IsTwoPaper)
+                                        {
+                                            c.Item().Text(row.TheoryFirst ?? "-").FontSize(8);
+                                            c.Item().Text(row.TheorySecond ?? "-").FontSize(8);
+                                        }
+                                        else
+                                        {
+                                            c.Item().Text(row.TheoryFirst ?? "-").FontSize(8);
+                                        }
                                     });
 
-                                    table.Cell().Border(1).Padding(4).AlignCenter().Column(c =>
+                                    // MCQ
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().Column(c =>
                                     {
-                                        if (row.IsTwoPaper) { c.Item().Text(row.MCQFirst ?? "-"); c.Item().Text(row.MCQSecond ?? "-"); }
-                                        else c.Item().Text(row.MCQFirst ?? "-");
+                                        if (row.IsTwoPaper)
+                                        {
+                                            c.Item().Text(row.MCQFirst ?? "-").FontSize(8);
+                                            c.Item().Text(row.MCQSecond ?? "-").FontSize(8);
+                                        }
+                                        else
+                                        {
+                                            c.Item().Text(row.MCQFirst ?? "-").FontSize(8);
+                                        }
                                     });
 
-                                    table.Cell().Border(1).Padding(4).AlignCenter().Column(c =>
+                                    // Practical
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().Column(c =>
                                     {
-                                        if (row.IsTwoPaper) { c.Item().Text(row.PracFirst ?? "-"); c.Item().Text(row.PracSecond ?? "-"); }
-                                        else c.Item().Text(row.PracFirst ?? "-");
+                                        if (row.IsTwoPaper)
+                                        {
+                                            c.Item().Text(row.PracFirst ?? "-").FontSize(8);
+                                            c.Item().Text(row.PracSecond ?? "-").FontSize(8);
+                                        }
+                                        else
+                                        {
+                                            c.Item().Text(row.PracFirst ?? "-").FontSize(8);
+                                        }
                                     });
 
-                                    table.Cell().Border(1).Padding(4).AlignCenter().AlignMiddle().Text(row.Total.ToString("0.##")).Bold();
-                                    table.Cell().Border(1).Padding(4).AlignCenter().AlignMiddle().Text(row.Grade).Bold()
+                                    // Total
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().AlignMiddle()
+                                        .Text(row.Total.ToString("0.##")).FontSize(8).Bold();
+
+                                    // Grade
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().AlignMiddle()
+                                        .Text(row.Grade).FontSize(8).Bold()
                                         .FontColor(row.Grade == "F" ? Colors.Red.Darken2 : Colors.Black);
-                                    table.Cell().Border(1).Padding(4).AlignCenter().AlignMiddle().Text(row.GradePoint.ToString("0.00")).Bold();
+
+                                    // GP
+                                    table.Cell().Border(1).BorderColor(Colors.Black).Padding(3).AlignCenter().AlignMiddle()
+                                        .Text(row.GradePoint.ToString("0.00")).FontSize(8).Bold();
                                 }
+
+                                // Footer Row (2 + 1 + 3 + 1 + 2 = 9)
+                                table.Cell().ColumnSpan(2).Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten5).Padding(3).AlignRight().Text("Full Marks").FontSize(8).Bold();
+                                table.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten5).Padding(3).AlignCenter().Text(t.FullMarks.ToString("0")).FontSize(8).Bold();
+                                table.Cell().ColumnSpan(3).Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten5).Padding(3).AlignRight().Text("Total Obtained").FontSize(8).Bold();
+                                table.Cell().Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten5).Padding(3).AlignCenter().Text(t.TotalMarks.ToString("0")).FontSize(8).Bold();
+                                table.Cell().ColumnSpan(2).Border(1).BorderColor(Colors.Black).Background(Colors.Green.Lighten5).Padding(3).AlignRight().Text($"GPA: {t.GPA:0.00}").FontSize(8).Bold();
                             });
                         });
 
-                        // ==========================================
-                        // ৩. ফুটার (স্বাক্ষর)
-                        // ==========================================
-                        // ==========================================
-                        // ৩. ফুটার (স্বাক্ষর)
-                        // ==========================================
-                        page.Footer().Column(col =>
+                        // ============================================================
+                        // FOOTER
+                        // ============================================================
+                        page.Footer().PaddingTop(20).Row(row =>
                         {
-                            col.Item().PaddingTop(30).Row(row =>
-                            {
-                                // বাম দিক: প্রকাশের তারিখ
-                                row.RelativeItem().AlignLeft().Column(c =>
-                                {
-                                    c.Item().Text($"Date of Publication of Results : {transcript.PublishDateText}").FontSize(10);
-                                });
+                            // Left: Publication Date
+                            row.RelativeItem().AlignBottom()
+                                .Text($"Date of Publication of Results : {t.PublishDateText}")
+                                .FontSize(8);
 
-                                // ডান দিক: কন্ট্রোলার অব এক্সামিনেশন
-                                row.RelativeItem().AlignRight().Column(c =>
-                                {
-                                    c.Item().AlignCenter().Text(transcript.ControllerName).Bold().FontSize(11);
-                                    c.Item().AlignCenter().Text("__________________________").FontSize(10);
-                                    c.Item().AlignCenter().Text("Controller of Examinations").FontSize(10);
-                                });
+                            // Right: Name → Signature Line → Designation
+                            row.RelativeItem().AlignRight().Column(c =>
+                            {
+                                // নাম
+                                c.Item().AlignCenter().Text(t.ControllerName).FontSize(9).Bold();
+
+                                // স্বাক্ষরের দাগ (নামের নিচে)
+                                c.Item().AlignCenter().PaddingTop(2).PaddingBottom(2)
+                                    .Width(110).LineHorizontal(1).LineColor(Colors.Black);
+
+                                // পদবী
+                                c.Item().AlignCenter().Text("Controller of Examinations").FontSize(8);
                             });
                         });
                     });
@@ -203,6 +293,14 @@ namespace NADRMS.Services
             });
 
             return document.GeneratePdf();
+        }
+
+        private byte[]? LoadStudentPhoto(string? photoPath)
+        {
+            if (string.IsNullOrWhiteSpace(photoPath)) return null;
+            string fullPath = Path.Combine(_env.WebRootPath, photoPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+            if (!System.IO.File.Exists(fullPath)) return null;
+            return System.IO.File.ReadAllBytes(fullPath);
         }
     }
 }

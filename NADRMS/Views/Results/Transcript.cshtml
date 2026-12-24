@@ -7,10 +7,10 @@
 <div class="max-w-4xl mx-auto mt-8 bg-white p-8 shadow-lg border border-gray-300 print-container">    
    
     <!-- TOP HEADER WITH PHOTO -->
-    <div class="grid grid-cols-12 gap-3 items-start mb-4 pb-3 border-b-2 border-slate-800">
+    <div class="grid grid-cols-12 gap-3 items-center mb-4 pb-3 border-b-2 border-slate-800">
 
-        <!-- Left: Student Photo -->
-        <div class="col-span-2 flex justify-start">
+        <!-- Left: Student Photo (slightly pushed down) -->
+        <div class="col-span-2 flex justify-start mt-6">
             @if (!string.IsNullOrEmpty(Model.StudentPhotoPath))
             {
                 <img src="@Model.StudentPhotoPath" alt="Student Photo"
@@ -38,11 +38,11 @@
             <p class="text-xs text-slate-600">Session: @Model.Session</p>
         </div>
 
-        <!-- Right: Grading Scale (ঐচ্ছিক) -->
-        <div class="col-span-2 flex justify-end">
-            <!-- এখানে Grading Scale টেবিল থাকলে বসান -->
+        <!-- Right: Grading Scale -->
+        <div class="col-span-2 flex justify-end mt-6">
+           
         </div>
-    </div>
+    </div>   
    
     <!-- Student Info Section -->
     <div class="grid grid-cols-2 gap-4 mb-6 text-sm">
