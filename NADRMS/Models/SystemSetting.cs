@@ -17,7 +17,7 @@ namespace NADRMS.Models
         public string MadrasahNameBn { get; set; } = string.Empty;
 
         [StringLength(100)]
-        [Display(Name = "Board / Authority")]
+        [Display(Name = "EIIN NO")]
         public string? BoardName { get; set; }
 
         [Required]

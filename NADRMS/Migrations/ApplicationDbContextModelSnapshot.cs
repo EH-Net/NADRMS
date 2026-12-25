@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224024336_AddStudentPhoto";
+    public override string LastMigrationId => "20261225043403_AddRoomShiftAndMixedType";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -224,6 +224,11 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("nvarchar(10)");
+
+                b.Property<string>("Shift")
+                    .IsRequired()
+                    .HasMaxLength(20)
+                    .HasColumnType("nvarchar(20)");
 
                 b.Property<int>("StudentsPerBench")
                     .HasColumnType("int");

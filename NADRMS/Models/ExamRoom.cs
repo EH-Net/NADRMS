@@ -19,7 +19,12 @@ namespace NADRMS.Models
         [Required]
         [StringLength(10)]
         [Display(Name = "Room Type")]
-        public string RoomType { get; set; } = "Boys";
+        public string RoomType { get; set; } = "Boys"; // Boys / Girls / Mixed
+
+        [Required]
+        [StringLength(20)]
+        [Display(Name = "Shift")]
+        public string Shift { get; set; } = "Morning"; // Morning / Afternoon
 
         [Range(0, 100)]
         [Display(Name = "Left Benches")]
@@ -33,6 +38,7 @@ namespace NADRMS.Models
         [Display(Name = "Students Per Bench")]
         public int StudentsPerBench { get; set; } = 2;
 
+        // Assign Seats পেজে সেট হবে
         public int? LeftSeatClassId { get; set; }
         public Classes? LeftSeatClass { get; set; }
 
@@ -50,8 +56,9 @@ namespace NADRMS.Models
         [NotMapped] public int TotalBenches => LeftBenches + RightBenches;
         [NotMapped] public int TotalCapacity => TotalBenches * StudentsPerBench;
         [NotMapped] public int AssignedSeats => SeatPlans?.Count ?? 0;
+        [NotMapped] public bool IsMixed => RoomType == "Mixed";
         [NotMapped]
         public bool HasClassMapping => LeftSeatClassId.HasValue && RightSeatClassId.HasValue &&
-                                                    (StudentsPerBench < 3 || CenterSeatClassId.HasValue);
+                                        (StudentsPerBench < 3 || CenterSeatClassId.HasValue);
     }
 }

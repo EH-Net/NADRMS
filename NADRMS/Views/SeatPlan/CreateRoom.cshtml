@@ -13,35 +13,49 @@
             <input type="hidden" asp-for="ExamId" />
             <div asp-validation-summary="ModelOnly" class="text-red-500 mb-3"></div>
 
+            <!-- 1. Room Number & 2. Room Type -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                 <div>
-                    <label asp-for="RoomName" class="block text-sm font-semibold text-slate-700 mb-1">রুম নম্বর (Room No)</label>
+                    <label asp-for="RoomName" class="block text-sm font-semibold mb-1">১. রুম নম্বর (Room No)</label>
                     <input asp-for="RoomName" class="w-full px-3 py-2 border rounded" placeholder="e.g., 101" required />
                     <span asp-validation-for="RoomName" class="text-red-500 text-xs"></span>
                 </div>
                 <div>
-                    <label asp-for="RoomType" class="block text-sm font-semibold text-slate-700 mb-1">ধরন</label>
+                    <label asp-for="RoomType" class="block text-sm font-semibold mb-1">২. ধরন (Room Type)</label>
                     <select asp-for="RoomType" class="w-full px-3 py-2 border rounded" required>
                         <option value="Boys">ছেলে (Boys)</option>
                         <option value="Girls">মেয়ে (Girls)</option>
+                        <option value="Mixed">ছেলে ও মেয়ে (Mixed — ছোট ক্লাসের জন্য)</option>
                     </select>
                 </div>
             </div>
 
+            <!-- 3. Shift -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div>
+                    <label asp-for="Shift" class="block text-sm font-semibold mb-1">৩. শিফট (Shift)</label>
+                    <select asp-for="Shift" class="w-full px-3 py-2 border rounded" required>
+                        <option value="Morning">সকাল (Morning)</option>
+                        <option value="Afternoon">বিকাল (Afternoon)</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 4. Left Benches, 5. Right Benches, 6. Per Bench -->
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                 <div>
-                    <label asp-for="LeftBenches" class="block text-sm font-semibold text-slate-700 mb-1">বাম পাশে বেঞ্চ</label>
-                    <input asp-for="LeftBenches" type="number" min="1" max="100" class="w-full px-3 py-2 border rounded" required />
+                    <label asp-for="LeftBenches" class="block text-sm font-semibold mb-1">৪. বাম পাশের বেঞ্চ</label>
+                    <input asp-for="LeftBenches" type="number" min="0" max="100" class="w-full px-3 py-2 border rounded" required />
                     <span asp-validation-for="LeftBenches" class="text-red-500 text-xs"></span>
                 </div>
                 <div>
-                    <label asp-for="RightBenches" class="block text-sm font-semibold text-slate-700 mb-1">ডান পাশে বেঞ্চ</label>
-                    <input asp-for="RightBenches" type="number" min="1" max="100" class="w-full px-3 py-2 border rounded" required />
+                    <label asp-for="RightBenches" class="block text-sm font-semibold mb-1">৫. ডান পাশের বেঞ্চ</label>
+                    <input asp-for="RightBenches" type="number" min="0" max="100" class="w-full px-3 py-2 border rounded" required />
                     <span asp-validation-for="RightBenches" class="text-red-500 text-xs"></span>
                 </div>
                 <div>
-                    <label asp-for="StudentsPerBench" class="block text-sm font-semibold mb-1">প্রতি বেঞ্চে কতজন</label>
-                    <select asp-for="StudentsPerBench" id="PerBenchSelect" class="w-full px-3 py-2 border rounded" required>
+                    <label asp-for="StudentsPerBench" class="block text-sm font-semibold mb-1">৬. প্রতি বেঞ্চে কতজন</label>
+                    <select asp-for="StudentsPerBench" class="w-full px-3 py-2 border rounded" required>
                         <option value="2">2 জন (বাম-ডান)</option>
                         <option value="3">3 জন (বাম-সেন্টার-ডান)</option>
                     </select>
@@ -49,15 +63,20 @@
                 </div>
             </div>
 
+            <!-- Remarks -->
             <div class="mb-4">
-                <label asp-for="Remarks" class="block text-sm font-semibold text-slate-700 mb-1">Remarks (ঐচ্ছিক)</label>
+                <label asp-for="Remarks" class="block text-sm font-semibold mb-1">Remarks (ঐচ্ছিক)</label>
                 <input asp-for="Remarks" class="w-full px-3 py-2 border rounded" />
+            </div>
+
+            <div class="bg-blue-50 border border-blue-200 rounded p-3 mb-4 text-sm text-blue-900">
+                💡 রুম সেভ করার পর <strong>Assign Seats</strong> পেজে গিয়ে এই রুমের জন্য বাম/সেন্টার/ডান সিটের শ্রেণি ও শিক্ষার্থী নির্ধারণ করবেন।
+                <br />🔸 <strong>Mixed</strong> রুমে ছেলে ও মেয়ে উভয়ে একসাথে বসবে (ছোট ক্লাসের জন্য)।
             </div>
 
             <div class="flex items-center space-x-3">
                 <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">Save Room</button>
-                <a asp-action="Index" asp-route-examId="@Model.ExamId"
-                   class="text-slate-600 hover:text-slate-800 font-semibold">Back to List</a>
+                <a asp-action="Index" asp-route-examId="@Model.ExamId" class="text-slate-600 hover:text-slate-800 font-semibold">Back</a>
             </div>
         </form>
     </div>

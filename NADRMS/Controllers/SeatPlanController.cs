@@ -21,7 +21,7 @@ namespace NADRMS.Controllers
         }
 
         // ============================================================
-        // INDEX — Exam সিলেক্ট করে Search
+        // INDEX
         // ============================================================
         public async Task<IActionResult> Index(int? examId)
         {
@@ -44,7 +44,7 @@ namespace NADRMS.Controllers
                 .Include(r => r.CenterSeatClass)
                 .Include(r => r.RightSeatClass)
                 .Where(r => r.ExamId == examId)
-                .OrderBy(r => r.RoomType).ThenBy(r => r.RoomName)
+                .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
                 .ToListAsync();
 
             return View(rooms);
@@ -66,7 +66,9 @@ namespace NADRMS.Controllers
                 ExamId = examId.Value,
                 LeftBenches = 5,
                 RightBenches = 6,
-                StudentsPerBench = 2
+                StudentsPerBench = 2,
+                RoomType = "Boys",
+                Shift = "Morning"
             });
         }
 
@@ -80,12 +82,15 @@ namespace NADRMS.Controllers
 
             if (ModelState.IsValid)
             {
+                // একই শিফটে একই রুম নম্বর দুইবার নয়
                 bool dup = await _context.ExamRooms.AnyAsync(r =>
-                    r.ExamId == model.ExamId && r.RoomName == model.RoomName);
+                    r.ExamId == model.ExamId &&
+                    r.RoomName == model.RoomName &&
+                    r.Shift == model.Shift);
 
                 if (dup)
                 {
-                    ModelState.AddModelError("RoomName", "এই নম্বরে এই পরীক্ষায় একটি রুম আছে।");
+                    ModelState.AddModelError("RoomName", "এই শিফটে এই নম্বরে একটি রুম ইতিমধ্যে আছে।");
                     ViewBag.ExamId = model.ExamId;
                     ViewBag.ExamName = await _context.Exams.Where(e => e.Id == model.ExamId).Select(e => e.ExamName).FirstOrDefaultAsync();
                     return View(model);
@@ -93,7 +98,7 @@ namespace NADRMS.Controllers
 
                 _context.ExamRooms.Add(model);
                 await _context.SaveChangesAsync();
-                await _logService.LogAsync("Create", $"Room '{model.RoomName}' added (Exam {model.ExamId})");
+                await _logService.LogAsync("Create", $"Room '{model.RoomName}' ({model.RoomType}, {model.Shift}) added (Exam {model.ExamId})");
                 TempData["Success"] = "রুম সফলভাবে তৈরি হয়েছে!";
                 return RedirectToAction(nameof(Index), new { examId = model.ExamId });
             }
@@ -134,6 +139,7 @@ namespace NADRMS.Controllers
 
                 room.RoomName = model.RoomName;
                 room.RoomType = model.RoomType;
+                room.Shift = model.Shift;
                 room.LeftBenches = model.LeftBenches;
                 room.RightBenches = model.RightBenches;
                 room.StudentsPerBench = model.StudentsPerBench;
@@ -170,7 +176,7 @@ namespace NADRMS.Controllers
         }
 
         // ============================================================
-        // ASSIGN — Mixed Class Seating
+        // ASSIGN
         // ============================================================
         [HttpGet]
         public async Task<IActionResult> Assign(int? examId)
@@ -193,15 +199,12 @@ namespace NADRMS.Controllers
                 .Include(r => r.CenterSeatClass)
                 .Include(r => r.RightSeatClass)
                 .Where(r => r.ExamId == examId)
-                .OrderBy(r => r.RoomType).ThenBy(r => r.RoomName)
+                .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
                 .ToListAsync();
 
             return View(rooms);
         }
 
-        // ============================================================
-        // ASSIGN NOW — 2 per bench = Left+Right, 3 per bench = Left+Center+Right
-        // ============================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> AssignNow(int examId, int roomId, int? leftClassId, int? centerClassId, int? rightClassId)
@@ -231,13 +234,21 @@ namespace NADRMS.Controllers
                 _context.SeatPlans.RemoveRange(room.SeatPlans);
             await _context.SaveChangesAsync();
 
-            string gender = room.RoomType == "Boys" ? "Male" : "Female";
+            // ===== Boys = শুধু ছেলে, Girls = শুধু মেয়ে, Mixed = ছেলে+মেয়ে উভয়ই =====
+            bool isMixed = room.RoomType == "Mixed";
+            string? genderFilter = room.RoomType == "Boys" ? "Male"
+                                 : room.RoomType == "Girls" ? "Female"
+                                 : null;
 
             async Task<List<Student>> LoadClassStudents(int classId)
             {
-                var list = await _context.Students
-                    .Where(s => s.ClassId == classId && s.Session == exam.Session && s.Gender == gender)
-                    .ToListAsync();
+                var q = _context.Students
+                    .Where(s => s.ClassId == classId && s.Session == exam.Session);
+
+                if (!isMixed && !string.IsNullOrEmpty(genderFilter))
+                    q = q.Where(s => s.Gender == genderFilter);
+
+                var list = await q.ToListAsync();
                 return list.OrderBy(s => { int r; return int.TryParse(s.Roll, out r) ? r : int.MaxValue; }).ToList();
             }
 
@@ -253,6 +264,7 @@ namespace NADRMS.Controllers
 
             foreach (var bench in benches)
             {
+                // Position 1 = Left Seat
                 if (li < leftStudents.Count)
                 {
                     seatSerial++;
@@ -271,6 +283,7 @@ namespace NADRMS.Controllers
 
                 if (hasCenter)
                 {
+                    // Position 2 = Center Seat
                     if (ci < centerStudents.Count)
                     {
                         seatSerial++;
@@ -286,6 +299,8 @@ namespace NADRMS.Controllers
                         });
                         ci++;
                     }
+
+                    // Position 3 = Right Seat
                     if (ri < rightStudents.Count)
                     {
                         seatSerial++;
@@ -304,6 +319,7 @@ namespace NADRMS.Controllers
                 }
                 else
                 {
+                    // 2 per bench → Position 2 = Right Seat
                     if (ri < rightStudents.Count)
                     {
                         seatSerial++;
@@ -323,20 +339,21 @@ namespace NADRMS.Controllers
             }
 
             await _context.SaveChangesAsync();
+
             int total = li + ci + ri;
-            string msg = $"Room {room.RoomName}: {total} জনের সিট বরাদ্দ সম্পন্ন। " +
+            string msg = $"Room {room.RoomName} ({room.Shift}): {total} জনের সিট বরাদ্দ সম্পন্ন। " +
                          (hasCenter ? $"(L:{li} C:{ci} R:{ri}) — ৩ জন/বেঞ্চ" : $"(L:{li} R:{ri}) — ২ জন/বেঞ্চ");
             if (li < leftStudents.Count) msg += $" ⚠️ Left: {leftStudents.Count - li} বাদ";
             if (hasCenter && ci < centerStudents.Count) msg += $" ⚠️ Center: {centerStudents.Count - ci} বাদ";
             if (ri < rightStudents.Count) msg += $" ⚠️ Right: {rightStudents.Count - ri} বাদ";
 
-            await _logService.LogAsync("Create", $"Seats assigned for Room '{room.RoomName}': {total}");
+            await _logService.LogAsync("Create", $"Seats assigned for Room '{room.RoomName}' ({room.Shift}): {total}");
             TempData["Success"] = msg;
             return RedirectToAction(nameof(Assign), new { examId });
         }
 
         // ============================================================
-        // CLEAR ROOM ASSIGNMENTS
+        // CLEAR ROOM
         // ============================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -368,7 +385,7 @@ namespace NADRMS.Controllers
                 .Include(r => r.CenterSeatClass)
                 .Include(r => r.RightSeatClass)
                 .Where(r => r.ExamId == examId)
-                .OrderBy(r => r.RoomType).ThenBy(r => r.RoomName)
+                .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
                 .ToListAsync();
 
             return View(rooms);
@@ -424,7 +441,10 @@ namespace NADRMS.Controllers
                 .Include(sp => sp.Student).ThenInclude(s => s!.Section)
                 .Include(sp => sp.ExamRoom)
                 .Where(sp => sp.ExamId == examId && sp.Student != null)
-                .OrderBy(sp => sp.ExamRoom!.RoomType).ThenBy(sp => sp.ExamRoom!.RoomName).ThenBy(sp => sp.SeatNo)
+                .OrderBy(sp => sp.ExamRoom!.Shift)
+                .ThenBy(sp => sp.ExamRoom!.RoomType)
+                .ThenBy(sp => sp.ExamRoom!.RoomName)
+                .ThenBy(sp => sp.SeatNo)
                 .ToListAsync();
 
             var cards = plans.Select(sp => new AdmitCardViewModel
@@ -474,7 +494,10 @@ namespace NADRMS.Controllers
             ViewBag.ExamName = exam.ExamName;
             ViewBag.MadrasahName = setting?.MadrasahNameEn ?? "Norsingpur Adarsha Dakhil Madrasah";
 
-            var rooms = await _context.ExamRooms.Where(r => r.ExamId == examId).ToListAsync();
+            var rooms = await _context.ExamRooms
+                .Where(r => r.ExamId == examId)
+                .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
+                .ToListAsync();
             ViewBag.RoomList = new SelectList(rooms, "Id", "RoomName", roomId);
 
             var query = _context.SeatPlans
