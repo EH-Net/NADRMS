@@ -392,7 +392,7 @@ namespace NADRMS.Controllers
         }
 
         // ============================================================
-        // ADMIT CARDS
+        // SINGLE ADMIT CARD
         // ============================================================
         [AllowAnonymous]
         [HttpGet]
@@ -407,6 +407,8 @@ namespace NADRMS.Controllers
             if (sp == null) return NotFound();
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+            var subjects = await GetSubjectsForAdmitAsync(sp.ExamId, sp.Student!.ClassId, sp.Student.Group);
+
             var vm = new AdmitCardViewModel
             {
                 MadrasahName = setting?.MadrasahNameEn ?? "Norsingpur Adarsha Dakhil Madrasah",
@@ -418,56 +420,155 @@ namespace NADRMS.Controllers
                 Roll = sp.Student?.Roll ?? "",
                 ClassName = sp.Student?.Class?.ClassName ?? "",
                 SectionName = sp.Student?.Section?.SectionName ?? "",
-                Group = sp.Student?.Group ?? "",
-                FatherName = sp.Student?.FatherName ?? "",
-                MotherName = sp.Student?.MotherName ?? "",
+                Group = string.IsNullOrWhiteSpace(sp.Student?.Group) ? "Common" : sp.Student!.Group,
+                FatherName = string.IsNullOrWhiteSpace(sp.Student?.FatherName) ? "N/A" : sp.Student!.FatherName,
+                MotherName = string.IsNullOrWhiteSpace(sp.Student?.MotherName) ? "N/A" : sp.Student!.MotherName,
+                StudentPhotoPath = sp.Student?.PhotoPath,
                 RoomName = sp.ExamRoom?.RoomName ?? "",
                 RoomType = sp.ExamRoom?.RoomType ?? "",
+                Shift = sp.ExamRoom?.Shift ?? "Morning",
                 SeatNo = sp.SeatNo,
-                BenchCode = sp.BenchCode
+                BenchCode = sp.BenchCode,
+                PrincipalName = setting?.SuperintendentName ?? "Principal",
+                ControllerName = setting?.ControllerName ?? "Controller of Examinations",
+                Subjects = subjects
             };
             return View(vm);
         }
 
+        // ============================================================
+        // ALL ADMIT CARDS (with Class / Section / Roll filter)
+        // ============================================================
         [HttpGet]
-        public async Task<IActionResult> AllAdmitCards(int examId)
+        public async Task<IActionResult> AllAdmitCards(int? examId, int? classId, int? sectionId, string? roll)
         {
-            var exam = await _context.Exams.FindAsync(examId);
+            ViewBag.ExamList = new SelectList(
+                await _context.Exams.OrderByDescending(e => e.Id).ToListAsync(),
+                "Id", "ExamName", examId);
+
+            ViewBag.ClassList = new SelectList(
+                await _context.Classes.OrderBy(c => c.ClassOrder).ThenBy(c => c.Id).ToListAsync(),
+                "Id", "ClassName", classId);
+
+            if (classId.HasValue && classId > 0)
+            {
+                ViewBag.SectionList = new SelectList(
+                    await _context.Sections.Where(s => s.ClassId == classId).OrderBy(s => s.SectionName).ToListAsync(),
+                    "Id", "SectionName", sectionId);
+            }
+            else
+            {
+                ViewBag.SectionList = new SelectList(new List<Section>(), "Id", "SectionName");
+            }
+
+            ViewBag.ExamId = examId;
+            ViewBag.ClassId = classId;
+            ViewBag.SectionId = sectionId;
+            ViewBag.Roll = roll ?? "";
+
+            if (!examId.HasValue)
+                return View(new List<AdmitCardViewModel>());
+
+            var exam = await _context.Exams.FindAsync(examId.Value);
             if (exam == null) return NotFound();
+
+            ViewBag.ExamName = exam.ExamName;
+            ViewBag.ExamSession = exam.Session;
+
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
 
-            var plans = await _context.SeatPlans
+            // Base query
+            var plansQuery = _context.SeatPlans
                 .Include(sp => sp.Student).ThenInclude(s => s!.Class)
                 .Include(sp => sp.Student).ThenInclude(s => s!.Section)
                 .Include(sp => sp.ExamRoom)
-                .Where(sp => sp.ExamId == examId && sp.Student != null)
-                .OrderBy(sp => sp.ExamRoom!.Shift)
-                .ThenBy(sp => sp.ExamRoom!.RoomType)
-                .ThenBy(sp => sp.ExamRoom!.RoomName)
-                .ThenBy(sp => sp.SeatNo)
-                .ToListAsync();
+                .Where(sp => sp.ExamId == examId.Value && sp.Student != null);
 
-            var cards = plans.Select(sp => new AdmitCardViewModel
+            // Filter: Class
+            if (classId.HasValue && classId > 0)
+                plansQuery = plansQuery.Where(sp => sp.Student!.ClassId == classId.Value);
+
+            // Filter: Section
+            if (sectionId.HasValue && sectionId > 0)
+                plansQuery = plansQuery.Where(sp => sp.Student!.SectionId == sectionId.Value);
+
+            // Filter: Roll (contains)
+            if (!string.IsNullOrWhiteSpace(roll))
             {
-                MadrasahName = setting?.MadrasahNameEn ?? "Norsingpur Adarsha Dakhil Madrasah",
-                MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
-                ExamName = exam.ExamName,
-                ExamSession = exam.Session,
-                ExamDate = exam.ExamDate,
-                StudentName = sp.Student?.Name ?? "",
-                Roll = sp.Student?.Roll ?? "",
-                ClassName = sp.Student?.Class?.ClassName ?? "",
-                SectionName = sp.Student?.Section?.SectionName ?? "",
-                Group = sp.Student?.Group ?? "",
-                FatherName = sp.Student?.FatherName ?? "",
-                MotherName = sp.Student?.MotherName ?? "",
-                RoomName = sp.ExamRoom?.RoomName ?? "",
-                RoomType = sp.ExamRoom?.RoomType ?? "",
-                SeatNo = sp.SeatNo,
-                BenchCode = sp.BenchCode
-            }).ToList();
+                var rollTrim = roll.Trim();
+                plansQuery = plansQuery.Where(sp => sp.Student!.Roll.Contains(rollTrim));
+            }
+
+            var plans = await plansQuery.ToListAsync();
+
+            // Sort by Class → Section → Roll (numeric)
+            plans = plans
+                .OrderBy(sp => sp.Student!.Class != null ? sp.Student.Class.ClassOrder : int.MaxValue)
+                .ThenBy(sp => sp.Student!.Section != null ? sp.Student.Section.SectionName : "")
+                .ThenBy(sp =>
+                {
+                    int r;
+                    return int.TryParse(sp.Student!.Roll, out r) ? r : int.MaxValue;
+                })
+                .ToList();
+
+            // Build AdmitCardViewModel list
+            var cards = new List<AdmitCardViewModel>();
+            foreach (var sp in plans)
+            {
+                var subjects = await GetSubjectsForAdmitAsync(examId.Value, sp.Student!.ClassId, sp.Student.Group);
+
+                cards.Add(new AdmitCardViewModel
+                {
+                    MadrasahName = setting?.MadrasahNameEn ?? "Norsingpur Adarsha Dakhil Madrasah",
+                    MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
+                    ExamName = exam.ExamName,
+                    ExamSession = exam.Session,
+                    ExamDate = exam.ExamDate,
+                    StudentName = sp.Student?.Name ?? "",
+                    Roll = sp.Student?.Roll ?? "",
+                    ClassName = sp.Student?.Class?.ClassName ?? "",
+                    SectionName = sp.Student?.Section?.SectionName ?? "",
+                    Group = string.IsNullOrWhiteSpace(sp.Student?.Group) ? "Common" : sp.Student!.Group,
+                    FatherName = string.IsNullOrWhiteSpace(sp.Student?.FatherName) ? "N/A" : sp.Student!.FatherName,
+                    MotherName = string.IsNullOrWhiteSpace(sp.Student?.MotherName) ? "N/A" : sp.Student!.MotherName,
+                    StudentPhotoPath = sp.Student?.PhotoPath,
+                    RoomName = sp.ExamRoom?.RoomName ?? "",
+                    RoomType = sp.ExamRoom?.RoomType ?? "",
+                    Shift = sp.ExamRoom?.Shift ?? "Morning",
+                    SeatNo = sp.SeatNo,
+                    BenchCode = sp.BenchCode,
+                    PrincipalName = setting?.SuperintendentName ?? "Principal",
+                    ControllerName = setting?.ControllerName ?? "Controller of Examinations",
+                    Subjects = subjects
+                });
+            }
 
             return View(cards);
+        }
+
+        // হেল্পার: Exam + Class + Group অনুযায়ী সাবজেক্টের তালিকা
+        private async Task<List<AdmitSubjectItem>> GetSubjectsForAdmitAsync(int examId, int classId, string? studentGroup)
+        {
+            var examSubjects = await _context.ExamSubjects
+                .Include(es => es.Subject)
+                .Where(es => es.ExamId == examId && es.ClassId == classId)
+                .ToListAsync();
+
+            var filtered = examSubjects
+                .Where(es => es.Subject != null)
+                .Select(es => es.Subject!)
+                .Where(s => string.IsNullOrWhiteSpace(s.Group) ||
+                            (!string.IsNullOrWhiteSpace(studentGroup) && s.Group == studentGroup))
+                .OrderBy(s => s.SubjectOrder)
+                .ThenBy(s => s.Id)
+                .ToList();
+
+            return filtered.Select(s => new AdmitSubjectItem
+            {
+                SubjectCode = s.SubjectCode ?? "-",
+                SubjectName = s.SubjectName
+            }).ToList();
         }
 
         // ============================================================
@@ -477,7 +578,8 @@ namespace NADRMS.Controllers
         public async Task<IActionResult> DeskLabel(int? examId, int? roomId)
         {
             ViewBag.ExamList = new SelectList(
-                await _context.Exams.OrderByDescending(e => e.Id).ToListAsync(), "Id", "ExamName", examId);
+                await _context.Exams.OrderByDescending(e => e.Id).ToListAsync(),
+                "Id", "ExamName", examId);
 
             if (!examId.HasValue)
             {
@@ -494,6 +596,7 @@ namespace NADRMS.Controllers
             ViewBag.ExamName = exam.ExamName;
             ViewBag.MadrasahName = setting?.MadrasahNameEn ?? "Norsingpur Adarsha Dakhil Madrasah";
 
+            // Exam-এর সব রুম
             var rooms = await _context.ExamRooms
                 .Where(r => r.ExamId == examId)
                 .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
@@ -505,10 +608,13 @@ namespace NADRMS.Controllers
                 .Include(sp => sp.ExamRoom)
                 .Where(sp => sp.ExamId == examId && sp.Student != null);
 
-            if (roomId.HasValue) query = query.Where(sp => sp.ExamRoomId == roomId);
+            if (roomId.HasValue && roomId > 0)
+                query = query.Where(sp => sp.ExamRoomId == roomId);
 
             var plans = await query
-                .OrderBy(sp => sp.ExamRoom!.RoomName).ThenBy(sp => sp.SeatNo)
+                .OrderBy(sp => sp.ExamRoom!.Shift)
+                .ThenBy(sp => sp.ExamRoom!.RoomName)
+                .ThenBy(sp => sp.SeatNo)
                 .ToListAsync();
 
             return View(plans);

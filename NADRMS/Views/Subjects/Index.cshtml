@@ -44,7 +44,8 @@
     <table class="min-w-full leading-normal">
         <thead>
             <tr class="bg-gray-200 text-gray-600 uppercase text-sm leading-normal">
-                <th class="py-3 px-6 text-center w-12">SL</th>
+                <th class="py-3 px-6 text-center w-12">SL</th>               
+                <th class="py-3 px-6 text-left">Subject Code</th>
                 <th class="py-3 px-6 text-left">Subject Name</th>
                 <th class="py-3 px-6 text-left">Class</th>
                 <th class="py-3 px-6 text-center">Type</th>
@@ -68,6 +69,7 @@
             {
                 <tr class="border-b border-gray-200 hover:bg-gray-100">
                     <td class="py-3 px-6 text-center font-medium">@index</td>
+                    <td class="py-3 px-6 text-center font-medium">@item.SubjectCode</td>
                     <td class="py-3 px-6 text-left whitespace-nowrap font-medium">
                         @item.SubjectName
                         @if (!string.IsNullOrWhiteSpace(item.PaperGroup))

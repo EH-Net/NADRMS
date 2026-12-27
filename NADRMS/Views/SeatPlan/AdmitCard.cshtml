@@ -4,6 +4,11 @@
 }
 
 <style>
+    @@page {
+        size: A4 portrait;
+        margin: 8mm;
+    }
+
     @@media print {
         header, nav, footer, .no-print {
             display: none !important;
@@ -11,96 +16,183 @@
 
         body {
             background: white !important;
-            margin: 0;
+            margin: 0 !important;
+            padding: 0 !important;
         }
 
-        .admit-card {
-            page-break-inside: avoid;
+        .admit-wrapper {
+            box-shadow: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .admit-box {
+            border: 2px solid #000 !important;
+        }
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
         }
     }
 </style>
 
 <div class="max-w-4xl mx-auto mt-4 px-4 no-print">
-    <div class="flex justify-end gap-2 mb-4">
-        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">🖨️ Print Admit Card</button>
+    <div class="flex justify-end gap-2 mb-3">
+        <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded shadow">
+            🖨️ Print Admit Card
+        </button>
+        <a href="javascript:history.back()" class="bg-slate-500 hover:bg-slate-600 text-white font-semibold py-2 px-6 rounded shadow">
+            ← Back
+        </a>
     </div>
 </div>
 
-<div class="max-w-4xl mx-auto px-4">
-    <div class="admit-card bg-white border-2 border-slate-800 p-6">
-        <div class="text-center border-b-2 border-slate-800 pb-3 mb-4">
-            <div class="flex justify-center mb-2">
-                <img src="~/images/logo.png" alt="Logo" class="h-16 w-16 object-contain" />
-            </div>
-            <h1 class="text-xl font-bold text-slate-800 uppercase">@Model.MadrasahName</h1>
-            <h2 class="text-lg font-semibold text-slate-700">@Model.MadrasahNameBn</h2>
-            <div class="bg-slate-800 text-white inline-block px-6 py-1 mt-2 rounded text-sm font-bold">ADMIT CARD</div>
-        </div>
+<div class="admit-wrapper max-w-4xl mx-auto px-4 mb-6">
+    <div class="admit-box border-2 border-slate-800 p-4 bg-white">
 
-        <div class="flex justify-between text-sm mb-4">
-            <div><strong>Exam:</strong> @Model.ExamName | <strong>Session:</strong> @Model.ExamSession</div>
-            <div><strong>Exam Date:</strong> @Model.ExamDate.ToString("dd MMM yyyy")</div>
-        </div>
-
-        <div class="grid grid-cols-4 gap-4 mb-4">
-            <div class="col-span-3">
-                <table class="w-full text-sm">
-                    <tr><td class="font-bold w-32">Student Name:</td><td class="font-semibold">@Model.StudentName</td></tr>
-                    <tr><td class="font-bold">Roll Number:</td><td class="font-bold text-blue-700">@Model.Roll</td></tr>
-                    <tr><td class="font-bold">Class:</td><td>@Model.ClassName</td></tr>
-                    <tr><td class="font-bold">Section:</td><td>@Model.SectionName</td></tr>
-                    @if (!string.IsNullOrEmpty(Model.Group))
-                    {
-                        <tr><td class="font-bold">Group:</td><td>@Model.Group</td></tr>
-                    }
-                    <tr><td class="font-bold">Father's Name:</td><td>@(string.IsNullOrEmpty(Model.FatherName) ? "N/A" : Model.FatherName)</td></tr>
-                    <tr><td class="font-bold">Mother's Name:</td><td>@(string.IsNullOrEmpty(Model.MotherName) ? "N/A" : Model.MotherName)</td></tr>
-                </table>
+        <!-- ================= TOP HEADER ================= -->
+        <div class="grid grid-cols-12 gap-2 items-start mb-3">
+            <!-- Left: Student Photo -->
+            <div class="col-span-2">
+                @if (!string.IsNullOrEmpty(Model.StudentPhotoPath))
+                {
+                    <img src="@Model.StudentPhotoPath" alt="Student Photo"
+                         class="w-24 h-28 object-cover border border-slate-700" />
+                }
+                else
+                {
+                    <div class="w-24 h-28 border border-dashed border-slate-500 flex items-center justify-center text-[10px] text-slate-400 text-center">
+                        Student<br />Photo
+                    </div>
+                }
             </div>
-            <div class="col-span-1">
-                <div class="border-2 border-slate-400 h-32 flex items-center justify-center text-slate-400 text-xs text-center">
-                    Passport<br />Size Photo
+
+            <!-- Center: Logo + Institution Name + Exam -->
+            <div class="col-span-8 text-center">
+                <div class="flex items-center justify-center gap-3">
+                    <img src="~/images/logo.png" alt="Logo" class="h-14 w-14 object-contain" />
+                    <div>
+                        <h1 class="text-lg md:text-xl font-extrabold text-slate-900 uppercase leading-tight">
+                            @Model.MadrasahName
+                        </h1>
+                        <p class="text-xs text-slate-700">@Model.MadrasahNameBn</p>
+                    </div>
+                </div>
+                <p class="text-sm font-bold text-slate-800 mt-1 uppercase">@Model.ExamName (@Model.ExamSession)</p>
+                <div class="inline-block border border-slate-800 rounded-full px-6 py-0.5 mt-2 text-sm font-bold tracking-wider">
+                    ADMIT CARD
                 </div>
             </div>
-        </div>
 
-        <div class="bg-yellow-50 border-2 border-yellow-500 rounded p-3 mb-4">
-            <div class="grid grid-cols-4 gap-4 text-center">
-                <div>
-                    <div class="text-xs text-slate-600 font-semibold uppercase">Room / Hall</div>
-                    <div class="text-lg font-bold text-slate-800">@Model.RoomName</div>
-                    <div class="text-xs text-slate-500">(@Model.RoomType)</div>
-                </div>
-                <div>
-                    <div class="text-xs text-slate-600 font-semibold uppercase">Seat Number</div>
-                    <div class="text-2xl font-bold text-red-700">@Model.SeatNo</div>
-                </div>
-                <div>
-                    <div class="text-xs text-slate-600 font-semibold uppercase">Bench Location</div>
-                    <div class="text-lg font-bold text-blue-700">@Model.BenchCode</div>
-                    <div class="text-xs text-slate-500">(L=Left, R=Right)</div>
-                </div>
-                <div>
-                    <div class="text-xs text-slate-600 font-semibold uppercase">Session</div>
-                    <div class="text-lg font-bold text-slate-800">@Model.ExamSession</div>
+            <!-- Right: QR / Empty box (Optional) -->
+            <div class="col-span-2 flex justify-end">
+                <div class="w-20 h-20 border border-slate-400 flex items-center justify-center text-[9px] text-slate-400 text-center">
+                    QR /<br />Verify
                 </div>
             </div>
         </div>
 
-        <div class="border border-slate-300 rounded p-3 mb-4 text-xs">
-            <div class="font-bold text-slate-800 mb-1">Instructions / নির্দেশনা:</div>
-            <ol class="list-decimal ml-4 space-y-0.5 text-slate-700">
-                <li>পরীক্ষা শুরুর ৩০ মিনিট আগে হলে উপস্থিত হতে হবে।</li>
+        <!-- ================= INFO TABLE ================= -->
+        <table class="w-full border-collapse border border-slate-800 text-[12px] mb-3">
+            <tbody>
+                <tr>
+                    <td class="border border-slate-800 px-2 py-1 font-bold w-32">Name of Examinee</td>
+                    <td class="border border-slate-800 px-2 py-1 font-semibold">@Model.StudentName</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold w-28">Roll No.</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold text-blue-800">@Model.Roll</td>
+                </tr>
+                <tr>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Father's Name</td>
+                    <td class="border border-slate-800 px-2 py-1">@Model.FatherName</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Class & Section</td>
+                    <td class="border border-slate-800 px-2 py-1">@Model.ClassName (@Model.SectionName)</td>
+                </tr>
+                <tr>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Mother's Name</td>
+                    <td class="border border-slate-800 px-2 py-1">@Model.MotherName</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Group</td>
+                    <td class="border border-slate-800 px-2 py-1">@Model.Group</td>
+                </tr>
+                <tr>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Session</td>
+                    <td class="border border-slate-800 px-2 py-1">@Model.ExamSession</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Shift</td>
+                    <td class="border border-slate-800 px-2 py-1">@(Model.Shift == "Morning" ? "সকাল (Morning)" : "বিকাল (Afternoon)")</td>
+                </tr>
+                <tr>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Room / Hall</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold text-slate-900">
+                        @Model.RoomName <span class="text-xs font-normal">(@Model.RoomType)</span>
+                    </td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Seat No.</td>
+                    <td class="border border-slate-800 px-2 py-1 font-extrabold text-red-700 text-lg">@Model.SeatNo</td>
+                </tr>
+                <tr>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Bench Location</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold text-blue-800">@Model.BenchCode</td>
+                    <td class="border border-slate-800 px-2 py-1 font-bold">Exam Date</td>
+                    <td class="border border-slate-800 px-2 py-1">@Model.ExamDate.ToString("dd MMM yyyy")</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- ================= SUBJECT TABLE ================= -->
+        <table class="w-full border-collapse border border-slate-800 text-[11px] mb-4">
+            <thead>
+                <tr class="bg-slate-100">
+                    <th class="border border-slate-800 px-2 py-1 text-left w-24">Sub. Code</th>
+                    <th class="border border-slate-800 px-2 py-1 text-left">Subject Name</th>
+                    <th class="border border-slate-800 px-2 py-1 text-left w-24">Sub. Code</th>
+                    <th class="border border-slate-800 px-2 py-1 text-left">Subject Name</th>
+                </tr>
+            </thead>
+            <tbody>
+                @{
+                    int total = Model.Subjects.Count;
+                    int half = (total + 1) / 2;
+                    var leftList = Model.Subjects.Take(half).ToList();
+                    var rightList = Model.Subjects.Skip(half).ToList();
+                    int rows = Math.Max(leftList.Count, rightList.Count);
+                }
+                @for (int i = 0; i < rows; i++)
+                {
+                    var l = i < leftList.Count ? leftList[i] : null;
+                    var r = i < rightList.Count ? rightList[i] : null;
+
+                    <tr>
+                        <td class="border border-slate-800 px-2 py-0.5 text-center">@(l?.SubjectCode ?? "")</td>
+                        <td class="border border-slate-800 px-2 py-0.5">@(l?.SubjectName ?? "")</td>
+                        <td class="border border-slate-800 px-2 py-0.5 text-center">@(r?.SubjectCode ?? "")</td>
+                        <td class="border border-slate-800 px-2 py-0.5">@(r?.SubjectName ?? "")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        <!-- ================= SIGNATURE BOX ================= -->
+        <table class="w-full border-collapse border border-slate-800 text-[11px] mb-3">
+            <tr>               
+                <td class="border border-slate-800 w-1/2 h-16 text-center align-bottom pb-1">
+                    <div class="mt-1 font-bold">@Model.ControllerName</div>
+                    <div class="font-semibold">Controller of Examinations</div>
+                </td>
+                <td class="border border-slate-800 w-1/2 h-16 text-center align-bottom pb-1">
+                    <div class="mt-8 font-semibold">Seal & Signature of Superintendent</div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- ================= INSTRUCTIONS ================= -->
+        <div class="text-[7.5px] leading-tight text-slate-800">
+            <div class="text-center font-bold underline mb-0.5">পরীক্ষার্থীদের জন্য নির্দেশাবলী</div>
+            <ol class="list-decimal ml-3 space-y-0">
+                <li>প্রবেশপত্রে কোনো ভুল-ত্রুটি থাকলে পরীক্ষা শুরুর পূর্বেই সংশোধন করে নিতে হবে।</li>
+                <li>পরীক্ষা শুরুর ৩০ মিনিট পূর্বে হলে উপস্থিত হতে হবে।</li>
+                <li>মোবাইল ফোন, স্মার্ট ওয়াচ বা ইলেকট্রনিক ডিভাইস বহন করা নিষেধ।</li>
+                <li>পরীক্ষার্থীকে অবশ্যই নির্ধারিত রুম ও সিটে বসতে হবে।</li>
                 <li>প্রবেশপত্র ছাড়া কোনো পরীক্ষার্থীকে হলে প্রবেশ করতে দেওয়া হবে না।</li>
-                <li>মোবাইল ফোন, স্মার্ট ওয়াচ, ক্যালকুলেটর বা কোনো ইলেকট্রনিক ডিভাইস বহন করা নিষেধ।</li>
-                <li>পরীক্ষার্থীকে অবশ্যই নির্ধারিত সিটে বসতে হবে।</li>
             </ol>
-        </div>
-
-        <div class="flex justify-between items-end text-xs mt-8">
-            <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Guardian's Signature</div></div>
-            <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Student's Signature</div></div>
-            <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Principal / Controller</div></div>
         </div>
     </div>
 </div>

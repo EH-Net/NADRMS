@@ -1,9 +1,19 @@
 ﻿@model List<NADRMS.Models.AdmitCardViewModel>
 @{
-    ViewData["Title"] = "All Admit Cards";
+    ViewData["Title"] = "Admit Cards";
+    var examId = ViewBag.ExamId as int?;
+    var classId = ViewBag.ClassId as int?;
+    var sectionId = ViewBag.SectionId as int?;
+    string roll = ViewBag.Roll as string ?? "";
 }
 
 <style>
+    /* A4 পেজে ২টি Admit Card (প্রতি অর্ধে একটি) */
+    @@page {
+        size: A4 portrait;
+        margin: 4mm;
+    }
+
     @@media print {
         header, nav, footer, .no-print {
             display: none !important;
@@ -11,112 +21,290 @@
 
         body {
             background: white !important;
-            margin: 0;
-            padding: 0;
+            margin: 0 !important;
+            padding: 0 !important;
         }
 
-        .admit-card-wrapper {
-            page-break-after: always;
+        .admit-wrapper {
             page-break-inside: avoid;
+            margin: 0 0 3mm 0 !important;
+            padding: 0 !important;
         }
 
-            .admit-card-wrapper:last-child {
-                page-break-after: auto;
+            .admit-wrapper.page-break-after {
+                page-break-after: always;
             }
 
-        .admit-card {
-            border: 2px solid #1e293b;
+        .admit-box {
+            border: 1.5px solid #000 !important;
+            padding: 2mm !important;
         }
-    }
 
-    .admit-card-wrapper {
-        page-break-after: always;
+        .max-w-5xl {
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin: 0 !important;
+        }
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
     }
 </style>
 
-<div class="max-w-4xl mx-auto px-4 no-print mb-4 mt-4 flex justify-between">
-    <div class="text-slate-700 font-semibold">Total: @Model.Count() টি প্রবেশপত্র</div>
-    <button onclick="window.print()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">🖨️ Print All Admit Cards</button>
-</div>
+<div class="max-w-5xl mx-auto px-4">
 
-@foreach (var card in Model)
-{
-    <div class="admit-card-wrapper max-w-4xl mx-auto px-4 my-4">
-        <div class="admit-card bg-white p-6">
-            <div class="text-center border-b-2 border-slate-800 pb-3 mb-4">
-                <div class="flex justify-center mb-2">
-                    <img src="~/images/logo.png" alt="Logo" class="h-16 w-16 object-contain" />
-                </div>
-                <h1 class="text-xl font-bold text-slate-800 uppercase">@card.MadrasahName</h1>
-                <h2 class="text-lg font-semibold text-slate-700">@card.MadrasahNameBn</h2>
-                <div class="bg-slate-800 text-white inline-block px-6 py-1 mt-2 rounded text-sm font-bold">ADMIT CARD</div>
+    <!-- FILTER FORM (No-Print) -->
+    <div class="no-print bg-white shadow rounded-lg p-4 mt-4 mb-4">
+        <h2 class="text-lg font-bold text-slate-800 mb-3">🎫 Admit Card Download (Class / Section / Roll)</h2>
+
+        <form asp-action="AllAdmitCards" method="get" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+            <div class="md:col-span-2">
+                <label class="block text-xs font-semibold mb-1">পরীক্ষা (Exam)</label>
+                <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-2 py-1.5 border rounded text-sm" required>
+                    <option value="">-- Select Exam --</option>
+                </select>
             </div>
-
-            <div class="flex justify-between text-sm mb-4">
-                <div><strong>Exam:</strong> @card.ExamName | <strong>Session:</strong> @card.ExamSession</div>
-                <div><strong>Exam Date:</strong> @card.ExamDate.ToString("dd MMM yyyy")</div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">ক্লাস (Class)</label>
+                <select name="classId" id="ClassSelect" asp-items="ViewBag.ClassList" class="w-full px-2 py-1.5 border rounded text-sm">
+                    <option value="">-- All Classes --</option>
+                </select>
             </div>
-
-            <div class="grid grid-cols-4 gap-4 mb-4">
-                <div class="col-span-3">
-                    <table class="w-full text-sm">
-                        <tr><td class="font-bold w-32">Student Name:</td><td class="font-semibold">@card.StudentName</td></tr>
-                        <tr><td class="font-bold">Roll Number:</td><td class="font-bold text-blue-700">@card.Roll</td></tr>
-                        <tr><td class="font-bold">Class:</td><td>@card.ClassName</td></tr>
-                        <tr><td class="font-bold">Section:</td><td>@card.SectionName</td></tr>
-                        @if (!string.IsNullOrEmpty(card.Group))
-                        {
-                            <tr><td class="font-bold">Group:</td><td>@card.Group</td></tr>
-                        }
-                        <tr><td class="font-bold">Father's Name:</td><td>@(string.IsNullOrEmpty(card.FatherName) ? "N/A" : card.FatherName)</td></tr>
-                        <tr><td class="font-bold">Mother's Name:</td><td>@(string.IsNullOrEmpty(card.MotherName) ? "N/A" : card.MotherName)</td></tr>
-                    </table>
-                </div>
-                <div class="col-span-1">
-                    <div class="border-2 border-slate-400 h-32 flex items-center justify-center text-slate-400 text-xs text-center">
-                        Passport<br />Size Photo
-                    </div>
-                </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">সেকশন (Section)</label>
+                <select name="sectionId" id="SectionSelect" asp-items="ViewBag.SectionList" class="w-full px-2 py-1.5 border rounded text-sm">
+                    <option value="">-- All Sections --</option>
+                </select>
             </div>
-
-            <div class="bg-yellow-50 border-2 border-yellow-500 rounded p-3 mb-4">
-                <div class="grid grid-cols-4 gap-4 text-center">
-                    <div>
-                        <div class="text-xs text-slate-600 font-semibold uppercase">Room / Hall</div>
-                        <div class="text-lg font-bold text-slate-800">@card.RoomName</div>
-                        <div class="text-xs text-slate-500">(@card.RoomType)</div>
-                    </div>
-                    <div>
-                        <div class="text-xs text-slate-600 font-semibold uppercase">Seat Number</div>
-                        <div class="text-2xl font-bold text-red-700">@card.SeatNo</div>
-                    </div>
-                    <div>
-                        <div class="text-xs text-slate-600 font-semibold uppercase">Bench Location</div>
-                        <div class="text-lg font-bold text-blue-700">@card.BenchCode</div>
-                        <div class="text-xs text-slate-500">(L=Left, R=Right)</div>
-                    </div>
-                    <div>
-                        <div class="text-xs text-slate-600 font-semibold uppercase">Session</div>
-                        <div class="text-lg font-bold text-slate-800">@card.ExamSession</div>
-                    </div>
-                </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">রোল (Roll)</label>
+                <input type="text" name="roll" value="@roll" placeholder="e.g., 1, 2, 10"
+                       class="w-full px-2 py-1.5 border rounded text-sm" />
             </div>
-
-            <div class="border border-slate-300 rounded p-3 mb-4 text-xs">
-                <div class="font-bold text-slate-800 mb-1">Instructions / নির্দেশনা:</div>
-                <ol class="list-decimal ml-4 space-y-0.5 text-slate-700">
-                    <li>পরীক্ষা শুরুর ৩০ মিনিট আগে হলে উপস্থিত হতে হবে।</li>
-                    <li>প্রবেশপত্র ছাড়া কোনো পরীক্ষার্থীকে হলে প্রবেশ করতে দেওয়া হবে না।</li>
-                    <li>মোবাইল ফোন, স্মার্ট ওয়াচ, ক্যালকুলেটর বা কোনো ইলেকট্রনিক ডিভাইস বহন করা নিষেধ।</li>
-                    <li>পরীক্ষার্থীকে অবশ্যই নির্ধারিত সিটে বসতে হবে।</li>
-                </ol>
+            <div>
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-4 rounded text-sm w-full">
+                    🔍 Load
+                </button>
             </div>
+        </form>
 
-            <div class="flex justify-between items-end text-xs mt-8">
-                <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Guardian's Signature</div></div>
-                <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Student's Signature</div></div>
-                <div class="text-center"><div class="border-t border-slate-800 w-40 pt-1">Principal / Controller</div></div>
+        <div class="flex justify-between items-center mt-3">
+            <div class="text-sm text-slate-600">
+                @if (!string.IsNullOrEmpty(roll))
+                {
+                    <span>রোল: <strong>@roll</strong> | </span>
+                }
+                <span>মোট: <strong>@Model.Count</strong> টি প্রবেশপত্র</span>
+                <span class="ml-2 text-xs text-indigo-600 font-semibold">(প্রতি A4 পেজে ২টি করে প্রিন্ট হবে)</span>
+            </div>
+            <div class="flex gap-2">
+                <a asp-action="AllAdmitCards" class="text-slate-500 hover:text-slate-800 text-sm underline">Reset</a>
+                @if (Model.Any())
+                {
+                    <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-1.5 px-5 rounded text-sm shadow">
+                        🖨️ Print / Save as PDF (2 per page)
+                    </button>
+                }
             </div>
         </div>
     </div>
+
+    <!-- MESSAGES -->
+    @if (!examId.HasValue)
+    {
+        <div class="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded mb-4">
+            👋 অনুগ্রহ করে <strong>Exam</strong> সিলেক্ট করে Load ক্লিক করুন।
+        </div>
+    }
+    else if (!Model.Any())
+    {
+        <div class="bg-yellow-50 border border-yellow-300 text-yellow-800 px-4 py-3 rounded mb-4">
+            ⚠️ নির্বাচিত ফিল্টারে কোনো প্রবেশপত্র পাওয়া যায়নি।
+        </div>
+    }
+
+    <!-- ADMIT CARDS (প্রতি ২টি কার্ডের পর page break) -->
+    @for (int i = 0; i < Model.Count; i++)
+    {
+        var card = Model[i];
+        string breakClass = ((i + 1) % 2 == 0) ? "page-break-after" : "";
+
+        <div class="admit-wrapper @breakClass max-w-4xl mx-auto px-4 mb-4">
+            <div class="admit-box border-2 border-slate-800 p-3 bg-white">
+
+                <!-- HEADER -->
+                <div class="grid grid-cols-12 gap-1 items-start mb-1">
+                    <!-- Photo -->
+                    <div class="col-span-2">
+                        @if (!string.IsNullOrEmpty(card.StudentPhotoPath))
+                        {
+                            <img src="@card.StudentPhotoPath" alt="Student Photo"
+                                 class="w-16 h-20 object-cover border border-slate-700" />
+                        }
+                        else
+                        {
+                            <div class="w-16 h-20 border border-dashed border-slate-500 flex items-center justify-center text-[7px] text-slate-400 text-center">
+                                Student<br />Photo
+                            </div>
+                        }
+                    </div>
+
+                    <!-- Logo + Name -->
+                    <div class="col-span-8 text-center">
+                        <div class="flex items-center justify-center gap-2">
+                            <img src="~/images/logo.png" alt="Logo" class="h-10 w-10 object-contain" />
+                            <div>
+                                <h1 class="text-sm font-extrabold text-slate-900 uppercase leading-tight">
+                                    @card.MadrasahName
+                                </h1>
+                                <p class="text-[8px] text-slate-700">@card.MadrasahNameBn</p>
+                            </div>
+                        </div>
+                        <p class="text-[10px] font-bold text-slate-800 mt-0.5 uppercase">@card.ExamName (@card.ExamSession)</p>
+                        <div class="inline-block border border-slate-800 rounded-full px-3 py-0 mt-0.5 text-[9px] font-bold tracking-wider">
+                            ADMIT CARD
+                        </div>
+                    </div>
+
+                    <!-- QR -->
+                    <div class="col-span-2 flex justify-end">
+                        <div class="w-14 h-14 border border-slate-400 flex items-center justify-center text-[7px] text-slate-400 text-center">
+                            QR /<br />Verify
+                        </div>
+                    </div>
+                </div>
+
+                <!-- INFO TABLE -->
+                <table class="w-full border-collapse border border-slate-800 text-[10px] mb-1">
+                    <tbody>
+                        <tr>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap w-[95px]">Name of Examinee</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-semibold">@card.StudentName</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap w-[60px]">Roll No.</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold text-blue-800">@card.Roll</td>
+                        </tr>
+                        <tr>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Father's Name</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@card.FatherName</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Class &amp; Section</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@card.ClassName (@card.SectionName)</td>
+                        </tr>
+                        <tr>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Mother's Name</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@card.MotherName</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Group</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@card.Group</td>
+                        </tr>
+                        <tr>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Session</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@card.ExamSession</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Shift</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@(card.Shift == "Morning" ? "সকাল (Morning)" : "বিকাল (Afternoon)")</td>
+                        </tr>
+                        <tr>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Room / Hall</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold">
+                                @card.RoomName <span class="text-[8px] font-normal">(@card.RoomType)</span>
+                            </td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Seat No.</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-extrabold text-red-700">@card.SeatNo</td>
+                        </tr>
+                        <tr>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Bench Location</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold text-blue-800">@card.BenchCode</td>
+                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Exam Date</td>
+                            <td class="border border-slate-800 px-1 py-0.5">@card.ExamDate.ToString("dd MMM yyyy")</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <!-- SUBJECT TABLE -->
+                <table class="w-full border-collapse border border-slate-800 text-[9px] mb-1">
+                    <thead>
+                        <tr class="bg-slate-100">
+                            <th class="border border-slate-800 px-1 py-0.5 text-left w-16">Sub. Code</th>
+                            <th class="border border-slate-800 px-1 py-0.5 text-left">Subject Name</th>
+                            <th class="border border-slate-800 px-1 py-0.5 text-left w-16">Sub. Code</th>
+                            <th class="border border-slate-800 px-1 py-0.5 text-left">Subject Name</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            int total = card.Subjects.Count;
+                            int half = (total + 1) / 2;
+                            var leftList = card.Subjects.Take(half).ToList();
+                            var rightList = card.Subjects.Skip(half).ToList();
+                            int rows = Math.Max(leftList.Count, rightList.Count);
+                        }
+                        @for (int j = 0; j < rows; j++)
+                        {
+                            var l = j < leftList.Count ? leftList[j] : null;
+                            var r = j < rightList.Count ? rightList[j] : null;
+
+                            <tr>
+                                <td class="border border-slate-800 px-1 py-0.5 text-center">@(l?.SubjectCode ?? "")</td>
+                                <td class="border border-slate-800 px-1 py-0.5">@(l?.SubjectName ?? "")</td>
+                                <td class="border border-slate-800 px-1 py-0.5 text-center">@(r?.SubjectCode ?? "")</td>
+                                <td class="border border-slate-800 px-1 py-0.5">@(r?.SubjectName ?? "")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <!-- SIGNATURE -->
+                <table class="w-full border-collapse border border-slate-800 text-[9px] mb-1">
+                    <tr>                       
+                        <td class="border border-slate-800 w-1/2 h-10 text-center align-bottom pb-0.5">
+                            <div class="mt-1 font-bold">@card.ControllerName</div>
+                            <div class="font-semibold">Controller of Examinations</div>
+                        </td>
+                        <td class="border border-slate-800 w-1/2 h-10 text-center align-bottom pb-0.5">
+                            <div class="mt-4 font-semibold">Seal & Signature of Principal</div>
+                        </td>
+                    </tr>
+                </table>
+
+                <!-- INSTRUCTIONS -->
+                <div class="text-[7.5px] leading-tight text-slate-800">
+                    <div class="text-center font-bold underline mb-0.5">পরীক্ষার্থীদের জন্য নির্দেশাবলী</div>
+                    <ol class="list-decimal ml-3 space-y-0">
+                        <li>প্রবেশপত্রে কোনো ভুল-ত্রুটি থাকলে পরীক্ষা শুরুর পূর্বেই সংশোধন করে নিতে হবে।</li>
+                        <li>পরীক্ষা শুরুর ৩০ মিনিট পূর্বে হলে উপস্থিত হতে হবে।</li>
+                        <li>মোবাইল ফোন, স্মার্ট ওয়াচ বা ইলেকট্রনিক ডিভাইস বহন করা নিষেধ।</li>
+                        <li>পরীক্ষার্থীকে অবশ্যই নির্ধারিত রুম ও সিটে বসতে হবে।</li>
+                        <li>প্রবেশপত্র ছাড়া কোনো পরীক্ষার্থীকে হলে প্রবেশ করতে দেওয়া হবে না।</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const classSelect = document.getElementById('ClassSelect');
+            const sectionSelect = document.getElementById('SectionSelect');
+
+            classSelect.addEventListener('change', function () {
+                const classId = this.value;
+                sectionSelect.innerHTML = '<option value="">-- All Sections --</option>';
+
+                if (classId) {
+                    fetch('@Url.Action("GetSectionsByClass", "Students")?classId=' + classId)
+                        .then(r => r.json())
+                        .then(data => {
+                            data.forEach(item => {
+                                const opt = document.createElement('option');
+                                opt.value = item.id;
+                                opt.textContent = item.name;
+                                sectionSelect.appendChild(opt);
+                            });
+                        });
+                }
+            });
+        });
+    </script>
 }
