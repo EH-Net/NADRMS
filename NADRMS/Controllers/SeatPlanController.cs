@@ -571,9 +571,6 @@ namespace NADRMS.Controllers
             }).ToList();
         }
 
-        // ============================================================
-        // DESK LABEL
-        // ============================================================
         [HttpGet]
         public async Task<IActionResult> DeskLabel(int? examId, int? roomId)
         {
@@ -591,12 +588,15 @@ namespace NADRMS.Controllers
             if (exam == null) return NotFound();
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+
             ViewBag.ExamId = examId;
             ViewBag.RoomId = roomId;
             ViewBag.ExamName = exam.ExamName;
-            ViewBag.MadrasahName = setting?.MadrasahNameEn ?? "Norsingpur Adarsha Dakhil Madrasah";
+            ViewBag.ExamSession = exam.Session;
 
-            // Exam-এর সব রুম
+            ViewBag.MadrasahName = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah";
+            ViewBag.MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
+            ViewBag.Address = setting?.BoardName ?? "Norsingpur,Dowarabazar,Sunamganj"; 
             var rooms = await _context.ExamRooms
                 .Where(r => r.ExamId == examId)
                 .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
@@ -604,10 +604,10 @@ namespace NADRMS.Controllers
             ViewBag.RoomList = new SelectList(rooms, "Id", "RoomName", roomId);
 
             var query = _context.SeatPlans
-                .Include(sp => sp.Student).ThenInclude(s => s!.Class)
-                .Include(sp => sp.ExamRoom)
-                .Where(sp => sp.ExamId == examId && sp.Student != null);
-
+    .Include(sp => sp.Student).ThenInclude(s => s!.Class)
+    .Include(sp => sp.Student).ThenInclude(s => s!.Section)
+    .Include(sp => sp.ExamRoom)
+    .Where(sp => sp.ExamId == examId && sp.Student != null);
             if (roomId.HasValue && roomId > 0)
                 query = query.Where(sp => sp.ExamRoomId == roomId);
 

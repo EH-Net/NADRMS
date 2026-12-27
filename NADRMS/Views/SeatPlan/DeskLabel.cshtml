@@ -1,94 +1,369 @@
 ﻿@model IEnumerable<NADRMS.Models.SeatPlan>
 @{
-    ViewData["Title"] = "Desk Labels";
+    ViewData["Title"] = "Exam Seat Plan";
     var examId = ViewBag.ExamId as int?;
-    var roomId = ViewBag.RoomId as int?;
-    string examName = ViewBag.ExamName ?? "";
     string madrasahName = ViewBag.MadrasahName ?? "Norsingpur Adarsha Dakhil Madrasah";
+    string address = ViewBag.Address ?? "Bangladesh";
+
+    var list = Model.ToList();
+    int perPage = 21; // ৩ কলাম × ৭ সারি = ২১টি কার্ড/পেজ
+    int totalPages = (int)Math.Ceiling(list.Count / (double)perPage);
 }
 
 <style>
-    @@page { size: A4 portrait; margin: 6mm; }
-    .label-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .desk-label {
-        border: 2px dashed #334155; border-radius: 6px;
-        padding: 8px 10px; min-height: 115px;
-        page-break-inside: avoid; background: #fff;
-        display: flex; flex-direction: column; justify-content: space-between;
+    @@page {
+        size: A4 portrait;
+        margin: 2mm;
     }
+
+    body {
+        background: #f1f5f9;
+        font-family: Arial, "Times New Roman", sans-serif;
+    }
+
+    .print-page {
+        width: 206mm;
+        height: 284mm;
+        margin: 0 auto 5mm auto;
+        background: #fff;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-rows: repeat(7, minmax(0, 1fr));
+        gap: 0.8mm;
+        padding: 0;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    /* বাইরের ড্যাশ লাইন (কাটার গাইড) */
+    .seat-card {
+        position: relative;
+        border: 1px dashed #333; /* কাঁচি দিয়ে কাটার লাইন */
+        padding: 0.4mm; /* ড্যাশ লাইন ও মূল বক্সের মাঝে সামান্য ফাঁক */
+        background: #fff;
+        box-sizing: border-box;
+        overflow: hidden;
+        min-height: 0;
+    }
+
+        /* কোণায় কাঁচি চিহ্ন */
+        .seat-card::after {
+            content: "✂";
+            position: absolute;
+            top: -0.8mm;
+            right: 0.8mm;
+            font-size: 4.5pt;
+            color: #000;
+            background: #fff;
+            padding: 0 0.3mm;
+            line-height: 1;
+            z-index: 5;
+        }
+
+    /* ভেতরের আসল সলিড বর্ডার */
+    .seat-inner {
+        border: 1.2px solid #000;
+        padding: 0.8mm 1mm;
+        background: #fff;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        box-sizing: border-box;
+        overflow: hidden;
+    }
+
+    /* হেডার: ছবি | নাম-ঠিকানা | লোগো */
+    .seat-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.6mm;
+    }
+
+    .student-photo {
+        width: 9.5mm;
+        height: 11mm;
+        object-fit: cover;
+        border: 1px solid #000;
+        background: #fff;
+        flex-shrink: 0;
+    }
+
+    .logo-img {
+        width: 9.5mm;
+        height: 9.5mm;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+
+    .center-title {
+        text-align: center;
+        flex: 1;
+        line-height: 1.08;
+        overflow: hidden;
+    }
+
+    .inst-title {
+        font-size: 6.8pt;
+        font-weight: bold;
+        color: #000;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .inst-addr {
+        font-size: 5pt;
+        font-weight: bold;
+        color: #000;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Exam Seat Plan ব্যাজ */
+    .badge-wrap {
+        text-align: center;
+        margin: 0.4mm 0;
+    }
+
+    .badge-title {
+        border: 1px solid #000;
+        border-radius: 999px;
+        font-size: 5.8pt;
+        font-weight: bold;
+        padding: 0.2mm 2.5mm;
+        display: inline-block;
+        color: #000;
+        background: #fff;
+    }
+
+    /* বডি: বামে তথ্য, ডানে Roll */
+    .seat-body {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 0.8mm;
+        flex: 1;
+    }
+
+    .info-block {
+        font-size: 6.2pt;
+        line-height: 1.2;
+        color: #000;
+        flex: 1;
+        overflow: hidden;
+    }
+
+    .info-line {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        margin-bottom: 0.3mm;
+    }
+
+    .info-label {
+        display: inline-block;
+        width: 8.5mm;
+        font-weight: normal;
+    }
+
+    .info-value {
+        font-weight: bold;
+    }
+
+    /* Roll বক্স */
+    .roll-box {
+        border: 1.2px solid #000;
+        width: 11.5mm;
+        text-align: center;
+        flex-shrink: 0;
+        background: #fff;
+    }
+
+    .roll-header {
+        border-bottom: 1.2px solid #000;
+        font-size: 5.5pt;
+        font-weight: bold;
+        padding: 0.1mm 0;
+        color: #000;
+    }
+
+    .roll-number {
+        font-size: 9.5pt;
+        font-weight: bold;
+        padding: 0.1mm 0;
+        line-height: 1.1;
+        color: #000;
+    }
+
+    /* নিচে আসন সনাক্তকারী */
+    .seat-identifier {
+        border-top: 0.8px dashed #000;
+        padding-top: 0.4mm;
+        font-size: 5pt;
+        font-weight: bold;
+        color: #000;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* প্রিন্ট সেটিং — খালি পেজ প্রতিরোধ */
     @@media print {
-        header, nav, footer, .no-print { display: none !important; }
-        body { background: white !important; margin: 0 !important; padding: 0 !important; }
-        .desk-label { border: 2px solid #000 !important; }
-        .label-grid { gap: 6px !important; }
+        header, nav, footer, .no-print {
+            display: none !important;
+        }
+
+        html, body {
+            background: #fff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 206mm !important;
+        }
+
+        .print-page {
+            margin: 0 !important;
+            width: 206mm !important;
+            height: 284mm !important;
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+            page-break-after: always !important;
+            break-after: page !important;
+            overflow: hidden !important;
+        }
+
+            .print-page:last-child {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
     }
 </style>
 
-<div class="max-w-5xl mx-auto px-4">
-    <div class="no-print">
-        <h1 class="text-2xl font-bold text-slate-800 mb-4">ডেক্স লেবেল (Desk Labels)</h1>
+<div class="max-w-6xl mx-auto px-4">
 
-        <!-- Filter Form: শুধু Exam + Room -->
-        <div class="bg-white shadow rounded-lg p-4 mb-4">
-            <form asp-action="DeskLabel" method="get" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
-                <div>
-                    <label class="block text-xs font-semibold mb-1">পরীক্ষা</label>
-                    <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-2 py-1.5 border rounded text-sm" required>
-                        <option value="">-- Select Exam --</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold mb-1">রুম (ঐচ্ছিক)</label>
-                    <select name="roomId" asp-items="ViewBag.RoomList" class="w-full px-2 py-1.5 border rounded text-sm">
-                        <option value="">-- All Rooms --</option>
-                    </select>
-                </div>
-                <div>
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-4 rounded text-sm">
-                        🔍 Load Labels
-                    </button>
-                </div>
-            </form>
-        </div>
+    <!-- ফিল্টার ও প্রিন্ট বাটন -->
+    <div class="no-print bg-white shadow rounded-lg p-4 mt-4 mb-4">
+        <h1 class="text-2xl font-bold text-slate-800 mb-1">🪑 সিট প্ল্যান (Exam Seat Plan)</h1>
+        <p class="text-sm text-slate-500 mb-3">
+            প্রতি A4 পেজে ২১টি (৩×৭) সাদা-কালো কার্ড প্রিন্ট হবে। <strong>বাইরের ড্যাশ লাইন ✂️ বরাবর কাঁচি দিয়ে কেটে নিন।</strong>
+        </p>
 
-        @if (Model.Any())
+        <form asp-action="DeskLabel" method="get" class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+            <div>
+                <label class="block text-xs font-semibold mb-1">পরীক্ষা (Exam)</label>
+                <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-2 py-1.5 border rounded text-sm" required>
+                    <option value="">-- Select Exam --</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold mb-1">রুম (ঐচ্ছিক)</label>
+                <select name="roomId" asp-items="ViewBag.RoomList" class="w-full px-2 py-1.5 border rounded text-sm">
+                    <option value="">-- All Rooms --</option>
+                </select>
+            </div>
+            <div>
+                <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-4 rounded text-sm">
+                    🔍 Load Labels
+                </button>
+            </div>
+        </form>
+
+        @if (list.Any())
         {
-            <div class="flex justify-end mb-4">
-                <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded shadow">
-                    🖨️ Print Desk Labels
+            <div class="flex justify-between items-center mt-3">
+                <span class="text-sm text-slate-600">
+                    মোট: <strong>@list.Count()</strong> টি কার্ড | মোট পেজ: <strong>@totalPages</strong>
+                </span>
+                <button onclick="window.print()" class="bg-green-700 hover:bg-green-800 text-white font-semibold py-2 px-6 rounded shadow">
+                    🖨️ Print / Save as PDF (21 per page)
                 </button>
             </div>
         }
     </div>
 
-    @if (!Model.Any() && examId != null)
+    @if (!list.Any() && examId != null)
     {
         <div class="bg-yellow-100 border border-yellow-400 text-yellow-800 px-4 py-3 rounded">
-            এই পরীক্ষার জন্য কোনো সিট প্ল্যান পাওয়া যায়নি। আগে <strong>Assign Seats</strong> করুন।
+            এই পরীক্ষার জন্য কোনো সিট বরাদ্দ পাওয়া যায়নি। আগে <strong>Assign Seats</strong> করুন।
         </div>
     }
 
-    @if (Model.Any())
+    <!-- প্রতি পেজে ২১টি করে কার্ড -->
+    @for (int page = 0; page < totalPages; page++)
     {
-        <div class="text-center mb-3">
-            <h2 class="font-bold text-lg">@madrasahName</h2>
-            <p class="text-sm text-slate-600">@examName — Desk Labels</p>
-        </div>
-
-        <div class="label-grid">
-            @foreach (var sp in Model)
+        <div class="print-page">
+            @foreach (var sp in list.Skip(page * perPage).Take(perPage))
             {
-                <div class="desk-label">
-                    <div class="flex justify-between text-xs font-bold text-slate-600 border-b pb-1 mb-1">
-                        <span>@sp.ExamRoom?.RoomName (@(sp.ExamRoom?.Shift == "Morning" ? "সকাল" : "বিকাল") - @sp.ExamRoom?.RoomType)</span>
-                        <span>Bench: @sp.BenchCode</span>
-                    </div>
-                    <div class="text-center">
-                        <div class="text-xs text-red-700 font-bold">SEAT NO: @sp.SeatNo</div>
-                        <div class="text-2xl font-extrabold text-slate-900 leading-tight">Roll: @sp.Student?.Roll</div>
-                        <div class="text-sm font-semibold text-slate-800 truncate">@sp.Student?.Name</div>
-                        <div class="text-[10px] text-slate-500 mt-1">
-                            @examName | @sp.Student?.Class?.ClassName
+                string groupName = string.IsNullOrWhiteSpace(sp.Student?.Group) ? "General" : sp.Student!.Group!;
+                string photoPath = sp.Student?.PhotoPath ?? "";
+                string shiftText = sp.ExamRoom?.Shift == "Morning" ? "Morning" : "Afternoon";
+
+                <div class="seat-card">
+                    <div class="seat-inner">
+                        <!-- হেডার -->
+                        <div class="seat-header">
+                            <div>
+                                @if (!string.IsNullOrEmpty(photoPath))
+                                {
+                                    <img src="@photoPath" alt="Photo" class="student-photo" />
+                                }
+                                else
+                                {
+                                    <div class="student-photo flex items-center justify-center text-[4px] text-black text-center">
+                                        Photo
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="center-title">
+                                <div class="inst-title">@madrasahName</div>
+                                <div class="inst-addr">@address</div>
+                            </div>
+
+                            <div>
+                                <img src="~/images/logo.png" alt="Logo" class="logo-img" />
+                            </div>
+                        </div>
+
+                        <!-- Exam Seat Plan ব্যাজ -->
+                        <div class="badge-wrap">
+                            <span class="badge-title">Exam Seat Plan</span>
+                        </div>
+
+                        <!-- বডি -->
+                        <div class="seat-body">
+                            <div class="info-block">
+                                <div class="info-line">
+                                    <span class="info-label">Name</span>: <span class="info-value">@sp.Student?.Name</span>
+                                </div>                               
+                                <div class="info-line">
+                                    <span class="info-label">Class</span>: <span class="info-value">@(sp.Student?.Class?.ClassName ?? "-")</span>
+                                </div>
+                                <div class="info-line">
+                                    <span class="info-label">Section</span>: <span class="info-value">@(sp.Student?.Section?.SectionName ?? "-")</span>
+                                </div>
+                                <div class="info-line">
+                                    <span class="info-label">Group</span>: <span class="info-value">@groupName</span>
+                                </div>
+                            </div>
+
+                            <div class="roll-box">
+                                <div class="roll-header">Roll</div>
+                                <div class="roll-number">@sp.Student?.Roll</div>
+                            </div>
+                        </div>
+
+                        <!-- নিচে আসন সনাক্তকারী -->
+                        <div class="seat-identifier">
+                            Room: @(sp.ExamRoom?.RoomName ?? "-") (@shiftText) | Seat: @sp.SeatNo | Bench: @sp.BenchCode
                         </div>
                     </div>
                 </div>
