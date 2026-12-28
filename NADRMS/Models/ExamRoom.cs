@@ -27,24 +27,30 @@ namespace NADRMS.Models
         public string Shift { get; set; } = "Morning"; // Morning / Afternoon
 
         [Range(0, 100)]
-        [Display(Name = "Left Benches")]
-        public int LeftBenches { get; set; } = 10;
+        public int LeftBenches { get; set; } = 5;
 
         [Range(0, 100)]
-        [Display(Name = "Right Benches")]
-        public int RightBenches { get; set; } = 11;
+        public int RightBenches { get; set; } = 6;
 
         [Range(1, 5)]
-        [Display(Name = "Students Per Bench")]
         public int StudentsPerBench { get; set; } = 2;
 
-        // Assign Seats পেজে সেট হবে
+        // প্রতিটি বেঞ্চের আলাদা ধারণক্ষমতা: যেমন "L:3,2;R:3,2"
+        [StringLength(500)]
+        public string? BenchConfig { get; set; }
+
+        // সিলেক্ট করা ক্লাসের আইডি: যেমন "1,2,3"
+        [StringLength(200)]
+        public string? SelectedClassIds { get; set; }
+        // পজিশন অনুযায়ী ক্লাস ম্যাপিং: যেমন "1:2,2:3,3:4,4:5" (Position:ClassId)
+        [StringLength(200)]
+        public string? PositionClassMapping { get; set; }
+
+        // পুরোনো কোডের সাথে সামঞ্জস্যের জন্য
         public int? LeftSeatClassId { get; set; }
         public Classes? LeftSeatClass { get; set; }
-
         public int? CenterSeatClassId { get; set; }
         public Classes? CenterSeatClass { get; set; }
-
         public int? RightSeatClassId { get; set; }
         public Classes? RightSeatClass { get; set; }
 

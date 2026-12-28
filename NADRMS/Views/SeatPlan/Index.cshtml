@@ -2,7 +2,56 @@
 @{
     ViewData["Title"] = "Seat Plan";
     int? examId = ViewBag.ExamId;
-    int? classId = ViewBag.ClassId;
+    var allClasses = ViewBag.AllClasses as List<NADRMS.Models.Classes> ?? new List<NADRMS.Models.Classes>();
+
+    // বেঞ্চ কনফিগ থেকে ধারণক্ষমতা বের করার হেল্পার
+    Func<string?, int, int, int, int> getCapacity = (cfg, fbL, fbR, fbPer) =>
+    {
+        if (string.IsNullOrWhiteSpace(cfg))
+            return (fbL + fbR) * fbPer;
+
+        int total = 0;
+        foreach (var part in cfg.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split(':', 2);
+            if (kv.Length != 2) continue;
+            var caps = kv[1].Split(',', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var c in caps)
+                total += int.TryParse(c.Trim(), out int n) ? n : fbPer;
+        }
+        return total > 0 ? total : (fbL + fbR) * fbPer;
+    };
+
+    // SelectedClassIds থেকে ক্লাসের নাম বের করার হেল্পার
+    Func<string?, string> getClassNames = (ids) =>
+    {
+        if (string.IsNullOrWhiteSpace(ids)) return "";
+        var idList = ids.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => int.TryParse(x, out int v) ? v : 0)
+            .Where(v => v > 0)
+            .ToList();
+        var names = allClasses.Where(c => idList.Contains(c.Id)).Select(c => c.ClassName).ToList();
+        return string.Join(" / ", names);
+    };
+
+    // PositionClassMapping থেকে পজিশন ম্যাপিংয়ের সারাংশ দেখানোর হেল্পার
+    Func<string?, string> getPositionMappingSummary = (mapping) =>
+    {
+        if (string.IsNullOrWhiteSpace(mapping)) return "";
+        var parts = mapping.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        var list = new List<string>();
+        foreach (var part in parts)
+        {
+            var kv = part.Split(':', 2);
+            if (kv.Length == 2 && int.TryParse(kv[0], out int pos) && int.TryParse(kv[1], out int cid))
+            {
+                var cls = allClasses.FirstOrDefault(c => c.Id == cid);
+                if (cls != null)
+                    list.Add($"{pos}নং: {cls.ClassName}");
+            }
+        }
+        return string.Join(" | ", list);
+    };
 }
 
 <div class="max-w-7xl mx-auto px-4">
@@ -17,6 +66,7 @@
         <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">@TempData["Error"]</div>
     }
 
+    <!-- Exam Selection -->
     <div class="bg-white shadow rounded-lg p-4 mb-6">
         <form asp-action="Index" method="get" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
             <div>
@@ -24,50 +74,42 @@
                 <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-3 py-2 border rounded">
                     <option value="">-- Select Exam --</option>
                 </select>
-            </div>           
+            </div>
             <div>
-                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">Search</button>
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded">
+                    Search
+                </button>
             </div>
         </form>
     </div>
 
     @if (examId.HasValue)
     {
+        <!-- Action Buttons (Only new 5-step RoomFlow + View/Print buttons) -->
         <div class="flex flex-wrap gap-2 mb-4">
-            <a asp-action="CreateRoom" asp-route-examId="@examId"
-               class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded">
-                + Add New Room
+            <a asp-action="RoomFlow" asp-route-examId="@examId"
+               class="bg-teal-600 hover:bg-teal-700 text-white font-semibold py-2 px-4 rounded shadow">
+                🪜 5-Step Room & Seat Setup
             </a>
+
             @if (Model.Any())
             {
-                <a asp-action="Assign" asp-route-examId="@examId"
-                   class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded">
-                    ⚡ Assign Seats (Mixed Class)
-                </a>
                 <a asp-action="Layout" asp-route-examId="@examId"
                    class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-4 rounded">
                     🗺️ View Layout
-                </a>               
+                </a>
                 <a asp-action="DeskLabel" asp-route-examId="@examId"
                    class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded">
                     🏷️ Desk Labels
                 </a>
-               
                 <a asp-action="AllAdmitCards" asp-route-examId="@examId"
                    class="bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2 px-4 rounded">
                     🎫 Print Admit Cards
                 </a>
-                <form asp-action="ClearAssignments" method="post" class="inline">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="examId" value="@examId" />
-                    <button type="submit" class="bg-red-600 hover:bg-red-700 text-white font-semibold py-2 px-4 rounded"
-                            onclick="return confirm('সব সিট বরাদ্দ মুছে ফেলবেন?');">
-                        Clear Seats
-                    </button>
-                </form>
             }
         </div>
 
+        <!-- Rooms Table -->
         <div class="bg-white shadow rounded-lg overflow-hidden">
             <table class="min-w-full text-sm">
                 <thead class="bg-slate-100 text-slate-600 uppercase text-xs">
@@ -75,22 +117,30 @@
                         <th class="py-3 px-4 text-left">Room No</th>
                         <th class="py-3 px-4 text-center">Shift</th>
                         <th class="py-3 px-4 text-center">Type</th>
-                        <th class="py-3 px-4 text-center">Left</th>
-                        <th class="py-3 px-4 text-center">Right</th>
-                        <th class="py-3 px-4 text-center">Per Bench</th>
+                        <th class="py-3 px-4 text-center">Benches<br />(L / R)</th>
+                        <th class="py-3 px-4 text-center">Per Bench / Config</th>
                         <th class="py-3 px-4 text-center">Capacity</th>
                         <th class="py-3 px-4 text-center">Assigned</th>
-                        <th class="py-3 px-4 text-center">Class Mapping</th>
+                        <th class="py-3 px-4 text-center">Class Mapping / Position</th>
                         <th class="py-3 px-4 text-center">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (!Model.Any())
                     {
-                        <tr><td colspan="10" class="py-6 text-center text-slate-500">কোনো রুম নেই। "+ Add New Room" ক্লিক করুন।</td></tr>
+                        <tr>
+                            <td colspan="9" class="py-6 text-center text-slate-500">
+                                কোনো রুম নেই। উপরের <strong>🪜 5-Step Room & Seat Setup</strong> বাটনে ক্লিক করে রুম তৈরি করুন।
+                            </td>
+                        </tr>
                     }
                     @foreach (var room in Model)
                     {
+                        int capacity = getCapacity(room.BenchConfig, room.LeftBenches, room.RightBenches, room.StudentsPerBench);
+                        string selectedClassNames = getClassNames(room.SelectedClassIds);
+                        bool hasNewFlowClasses = !string.IsNullOrWhiteSpace(room.SelectedClassIds);
+                        string posSummary = getPositionMappingSummary(room.PositionClassMapping);
+
                         <tr class="border-b hover:bg-slate-50">
                             <td class="py-2 px-4 font-semibold">@room.RoomName</td>
                             <td class="py-2 px-4 text-center">
@@ -103,14 +153,29 @@
                                     @(room.RoomType == "Boys" ? "ছেলে" : room.RoomType == "Girls" ? "মেয়ে" : "মিক্সড")
                                 </span>
                             </td>
-                            <td class="py-2 px-4 text-center">@room.LeftBenches</td>
-                            <td class="py-2 px-4 text-center">@room.RightBenches</td>
-                            <td class="py-2 px-4 text-center">@room.StudentsPerBench</td>
-                            <td class="py-2 px-4 text-center font-bold">@room.TotalCapacity</td>
+                            <td class="py-2 px-4 text-center">@room.LeftBenches / @room.RightBenches</td>
+                            <td class="py-2 px-4 text-center">
+                                @if (!string.IsNullOrWhiteSpace(room.BenchConfig))
+                                {
+                                    <span class="text-xs text-slate-600">@room.BenchConfig</span>
+                                }
+                                else
+                                {
+                                    <span>@room.StudentsPerBench জন</span>
+                                }
+                            </td>
+                            <td class="py-2 px-4 text-center font-bold">@capacity</td>
                             <td class="py-2 px-4 text-center font-bold @(room.AssignedSeats > 0 ? "text-green-700" : "text-slate-400")">@room.AssignedSeats</td>
-                            <!-- Class Mapping -->
                             <td class="py-2 px-4 text-center text-xs">
-                                @if (room.HasClassMapping)
+                                @if (hasNewFlowClasses)
+                                {
+                                    <div class="text-slate-800 font-semibold">@selectedClassNames</div>
+                                    @if (!string.IsNullOrWhiteSpace(posSummary))
+                                    {
+                                        <div class="text-[10px] text-slate-500 mt-0.5">@posSummary</div>
+                                    }
+                                }
+                                else if (room.HasClassMapping)
                                 {
                                     if (room.StudentsPerBench >= 3)
                                     {
@@ -126,7 +191,6 @@
                                     <span class="text-amber-600 font-semibold">Not Set</span>
                                 }
                             </td>
-                            <!-- Actions -->
                             <td class="py-2 px-4 text-center">
                                 <div class="flex items-center justify-center gap-2">
                                     <a asp-action="EditRoom" asp-route-id="@room.Id"

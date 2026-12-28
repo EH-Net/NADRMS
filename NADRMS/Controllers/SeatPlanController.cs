@@ -21,7 +21,7 @@ namespace NADRMS.Controllers
         }
 
         // ============================================================
-        // INDEX
+        // INDEX — Exam অনুযায়ী রুমের তালিকা
         // ============================================================
         public async Task<IActionResult> Index(int? examId)
         {
@@ -38,6 +38,11 @@ namespace NADRMS.Controllers
             ViewBag.ExamName = exam.ExamName;
             ViewBag.Session = exam.Session;
 
+            // সব ক্লাস (SelectedClassIds → ClassName ম্যাপ করার জন্য)
+            ViewBag.AllClasses = await _context.Classes
+                .OrderBy(c => c.ClassOrder).ThenBy(c => c.Id)
+                .ToListAsync();
+
             var rooms = await _context.ExamRooms
                 .Include(r => r.SeatPlans)
                 .Include(r => r.LeftSeatClass)
@@ -48,64 +53,6 @@ namespace NADRMS.Controllers
                 .ToListAsync();
 
             return View(rooms);
-        }
-
-        // ============================================================
-        // CREATE ROOM
-        // ============================================================
-        [HttpGet]
-        public IActionResult CreateRoom(int? examId)
-        {
-            if (examId == null) return RedirectToAction(nameof(Index));
-
-            ViewBag.ExamId = examId;
-            ViewBag.ExamName = _context.Exams.Where(e => e.Id == examId).Select(e => e.ExamName).FirstOrDefault();
-
-            return View(new ExamRoom
-            {
-                ExamId = examId.Value,
-                LeftBenches = 5,
-                RightBenches = 6,
-                StudentsPerBench = 2,
-                RoomType = "Boys",
-                Shift = "Morning"
-            });
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public async Task<IActionResult> CreateRoom(ExamRoom model)
-        {
-            ModelState.Remove("LeftSeatClassId");
-            ModelState.Remove("CenterSeatClassId");
-            ModelState.Remove("RightSeatClassId");
-
-            if (ModelState.IsValid)
-            {
-                // একই শিফটে একই রুম নম্বর দুইবার নয়
-                bool dup = await _context.ExamRooms.AnyAsync(r =>
-                    r.ExamId == model.ExamId &&
-                    r.RoomName == model.RoomName &&
-                    r.Shift == model.Shift);
-
-                if (dup)
-                {
-                    ModelState.AddModelError("RoomName", "এই শিফটে এই নম্বরে একটি রুম ইতিমধ্যে আছে।");
-                    ViewBag.ExamId = model.ExamId;
-                    ViewBag.ExamName = await _context.Exams.Where(e => e.Id == model.ExamId).Select(e => e.ExamName).FirstOrDefaultAsync();
-                    return View(model);
-                }
-
-                _context.ExamRooms.Add(model);
-                await _context.SaveChangesAsync();
-                await _logService.LogAsync("Create", $"Room '{model.RoomName}' ({model.RoomType}, {model.Shift}) added (Exam {model.ExamId})");
-                TempData["Success"] = "রুম সফলভাবে তৈরি হয়েছে!";
-                return RedirectToAction(nameof(Index), new { examId = model.ExamId });
-            }
-
-            ViewBag.ExamId = model.ExamId;
-            ViewBag.ExamName = await _context.Exams.Where(e => e.Id == model.ExamId).Select(e => e.ExamName).FirstOrDefaultAsync();
-            return View(model);
         }
 
         // ============================================================
@@ -176,184 +123,293 @@ namespace NADRMS.Controllers
         }
 
         // ============================================================
-        // ASSIGN
+        // ROOMFLOW (GET) — ৫ ধাপের রুম সেটআপ ও আসন বণ্টন
         // ============================================================
         [HttpGet]
-        public async Task<IActionResult> Assign(int? examId)
+        public async Task<IActionResult> RoomFlow(int? examId, int? selectedRoomId)
         {
-            if (examId == null) return RedirectToAction(nameof(Index));
+            ViewBag.ExamList = new SelectList(
+                await _context.Exams.OrderByDescending(e => e.Id).ToListAsync(),
+                "Id", "ExamName", examId);
 
-            var exam = await _context.Exams.FindAsync(examId);
+            if (!examId.HasValue)
+            {
+                ViewBag.ClassList = new List<Classes>();
+                ViewBag.Rooms = new List<ExamRoom>();
+                return View(new List<SeatPlan>());
+            }
+
+            var exam = await _context.Exams.FindAsync(examId.Value);
             if (exam == null) return NotFound();
 
-            ViewBag.ExamId = examId;
+            ViewBag.ExamId = examId.Value;
             ViewBag.ExamName = exam.ExamName;
             ViewBag.Session = exam.Session;
 
-            var classes = await _context.Classes.OrderBy(c => c.ClassOrder).ThenBy(c => c.Id).ToListAsync();
-            ViewBag.ClassList = new SelectList(classes, "Id", "ClassName");
+            var classes = await _context.Classes
+                .OrderBy(c => c.ClassOrder).ThenBy(c => c.Id)
+                .ToListAsync();
+            ViewBag.ClassList = classes;
 
             var rooms = await _context.ExamRooms
-                .Include(r => r.SeatPlans)
-                .Include(r => r.LeftSeatClass)
-                .Include(r => r.CenterSeatClass)
-                .Include(r => r.RightSeatClass)
-                .Where(r => r.ExamId == examId)
+                .Where(r => r.ExamId == examId.Value)
                 .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
                 .ToListAsync();
+            ViewBag.Rooms = rooms;
 
-            return View(rooms);
+            // রুম সিলেক্ট না থাকলে প্রথম রুম অটো-সিলেক্ট
+            int? currentRoomId = selectedRoomId ?? rooms.FirstOrDefault()?.Id;
+            ViewBag.SelectedRoomId = currentRoomId;
+
+            var selectedRoom = rooms.FirstOrDefault(r => r.Id == currentRoomId);
+
+            // বেঞ্চ কনফিগ পার্স (একবারই)
+            var (leftCaps, rightCaps) = ParseBenchConfig(
+                selectedRoom?.BenchConfig,
+                selectedRoom?.LeftBenches ?? 0,
+                selectedRoom?.RightBenches ?? 0,
+                selectedRoom?.StudentsPerBench ?? 2);
+
+            ViewBag.LeftCaps = leftCaps;
+            ViewBag.RightCaps = rightCaps;
+
+            // সর্বোচ্চ ক্যাপাসিটি (৪ হলে ৪র্থ পজিশন দেখানোর জন্য)
+            int maxBenchCap = Math.Max(
+                leftCaps.DefaultIfEmpty(2).Max(),
+                rightCaps.DefaultIfEmpty(2).Max());
+            ViewBag.MaxBenchCap = maxBenchCap;
+
+            // PositionClassMapping পার্স
+            var posMap = new Dictionary<int, int>();
+            if (!string.IsNullOrWhiteSpace(selectedRoom?.PositionClassMapping))
+            {
+                foreach (var part in selectedRoom.PositionClassMapping.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var kv = part.Split(':', 2);
+                    if (kv.Length == 2 &&
+                        int.TryParse(kv[0], out int pos) &&
+                        int.TryParse(kv[1], out int cid))
+                    {
+                        posMap[pos] = cid;
+                    }
+                }
+            }
+            ViewBag.PositionClassMap = posMap;
+
+            // Seat plans (প্রিভিউর জন্য)
+            var seatPlans = new List<SeatPlan>();
+            if (currentRoomId.HasValue)
+            {
+                seatPlans = await _context.SeatPlans
+                    .Include(sp => sp.Student).ThenInclude(s => s!.Class)
+                    .Include(sp => sp.Student).ThenInclude(s => s!.Section)
+                    .Include(sp => sp.ExamRoom)
+                    .Where(sp => sp.ExamRoomId == currentRoomId.Value)
+                    .OrderBy(sp => sp.BenchSide)
+                    .ThenBy(sp => sp.BenchNumber)
+                    .ThenBy(sp => sp.PositionInBench)
+                    .ToListAsync();
+            }
+
+            return View(seatPlans);
         }
 
+        // ============================================================
+        // ROOMFLOW STEP 3: রুম সেভ
+        // ============================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> AssignNow(int examId, int roomId, int? leftClassId, int? centerClassId, int? rightClassId)
+        public async Task<IActionResult> SaveRoomFlow(int examId, string roomName, string shift, string roomType, string benchConfig)
+        {
+            if (string.IsNullOrWhiteSpace(roomName))
+            {
+                TempData["Error"] = "রুম নম্বর দিন।";
+                return RedirectToAction(nameof(RoomFlow), new { examId });
+            }
+
+            bool dup = await _context.ExamRooms.AnyAsync(r =>
+                r.ExamId == examId && r.RoomName == roomName.Trim() && r.Shift == shift);
+
+            if (dup)
+            {
+                TempData["Error"] = "এই শিফটে এই নম্বরে একটি রুম ইতিমধ্যে আছে।";
+                return RedirectToAction(nameof(RoomFlow), new { examId });
+            }
+
+            var (leftCaps, rightCaps) = ParseBenchConfig(benchConfig, 0, 0, 2);
+            int maxCap = Math.Max(
+                leftCaps.DefaultIfEmpty(2).Max(),
+                rightCaps.DefaultIfEmpty(2).Max());
+
+            var room = new ExamRoom
+            {
+                ExamId = examId,
+                RoomName = roomName.Trim(),
+                Shift = shift,
+                RoomType = roomType,
+                LeftBenches = leftCaps.Count,
+                RightBenches = rightCaps.Count,
+                StudentsPerBench = maxCap,
+                BenchConfig = $"L:{string.Join(",", leftCaps)};R:{string.Join(",", rightCaps)}"
+            };
+
+            _context.ExamRooms.Add(room);
+            await _context.SaveChangesAsync();
+
+            await _logService.LogAsync("Create", $"Room '{room.RoomName}' ({room.RoomType}, {room.Shift}) added via RoomFlow");
+            TempData["Success"] = $"রুম {room.RoomName} ({room.Shift}) সফলভাবে সেভ হয়েছে!";
+            return RedirectToAction(nameof(RoomFlow), new { examId, selectedRoomId = room.Id });
+        }
+
+        // ============================================================
+        // ROOMFLOW STEP 5: আসন বণ্টন (Position-wise Class Mapping সহ)
+        // ============================================================
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AssignRoomFlow(
+            int examId, int roomId,
+            List<int>? classIds,
+            int? pos1ClassId, int? pos2ClassId, int? pos3ClassId, int? pos4ClassId)
         {
             var exam = await _context.Exams.FindAsync(examId);
             var room = await _context.ExamRooms.Include(r => r.SeatPlans).FirstOrDefaultAsync(r => r.Id == roomId);
             if (exam == null || room == null) return NotFound();
 
-            bool hasCenter = room.StudentsPerBench >= 3;
+            // পজিশন ম্যাপিং তৈরি
+            var posMap = new Dictionary<int, int?>();
+            if (pos1ClassId.HasValue && pos1ClassId > 0) posMap[1] = pos1ClassId;
+            if (pos2ClassId.HasValue && pos2ClassId > 0) posMap[2] = pos2ClassId;
+            if (pos3ClassId.HasValue && pos3ClassId > 0) posMap[3] = pos3ClassId;
+            if (pos4ClassId.HasValue && pos4ClassId > 0) posMap[4] = pos4ClassId;
 
-            if (!leftClassId.HasValue || !rightClassId.HasValue)
-            {
-                TempData["Error"] = "Left Class এবং Right Class অবশ্যই সিলেক্ট করতে হবে।";
-                return RedirectToAction(nameof(Assign), new { examId });
-            }
-            if (hasCenter && !centerClassId.HasValue)
-            {
-                TempData["Error"] = "এই রুমে প্রতি বেঞ্চে ৩ জন — Center Class সিলেক্ট করুন।";
-                return RedirectToAction(nameof(Assign), new { examId });
-            }
+            bool usePositionMapping = posMap.Any();
 
-            room.LeftSeatClassId = leftClassId;
-            room.CenterSeatClassId = hasCenter ? centerClassId : null;
-            room.RightSeatClassId = rightClassId;
+            // ম্যাপিং সেভ
+            room.PositionClassMapping = usePositionMapping
+                ? string.Join(",", posMap.Where(x => x.Value.HasValue).Select(x => $"{x.Key}:{x.Value}"))
+                : null;
 
+            if (classIds != null && classIds.Any())
+                room.SelectedClassIds = string.Join(",", classIds);
+
+            // পুরোনো সিট বরাদ্দ মুছে ফেলা
             if (room.SeatPlans != null && room.SeatPlans.Any())
                 _context.SeatPlans.RemoveRange(room.SeatPlans);
             await _context.SaveChangesAsync();
 
-            // ===== Boys = শুধু ছেলে, Girls = শুধু মেয়ে, Mixed = ছেলে+মেয়ে উভয়ই =====
-            bool isMixed = room.RoomType == "Mixed";
+            var (leftCaps, rightCaps) = ParseBenchConfig(room.BenchConfig, room.LeftBenches, room.RightBenches, room.StudentsPerBench);
+
+            // জেন্ডার ফিল্টার
             string? genderFilter = room.RoomType == "Boys" ? "Male"
                                  : room.RoomType == "Girls" ? "Female"
                                  : null;
 
-            async Task<List<Student>> LoadClassStudents(int classId)
+            // কোন কোন ক্লাসের শিক্ষার্থী লাগবে
+            var neededClassIds = usePositionMapping
+                ? posMap.Values.Where(v => v.HasValue).Select(v => v!.Value).Distinct().ToList()
+                : (classIds ?? new List<int>());
+
+            if (!neededClassIds.Any())
             {
-                var q = _context.Students
-                    .Where(s => s.ClassId == classId && s.Session == exam.Session);
-
-                if (!isMixed && !string.IsNullOrEmpty(genderFilter))
-                    q = q.Where(s => s.Gender == genderFilter);
-
-                var list = await q.ToListAsync();
-                return list.OrderBy(s => { int r; return int.TryParse(s.Roll, out r) ? r : int.MaxValue; }).ToList();
+                TempData["Error"] = "অন্তত একটি ক্লাস (অথবা পজিশন ম্যাপিং) সিলেক্ট করুন।";
+                return RedirectToAction(nameof(RoomFlow), new { examId, selectedRoomId = roomId });
             }
 
-            var leftStudents = await LoadClassStudents(leftClassId.Value);
-            var centerStudents = hasCenter ? await LoadClassStudents(centerClassId!.Value) : new List<Student>();
-            var rightStudents = await LoadClassStudents(rightClassId.Value);
+            // শিক্ষার্থী লোড
+            var studentsList = await _context.Students
+                .Include(s => s.Class)
+                .Where(s => neededClassIds.Contains(s.ClassId) && s.Session == exam.Session)
+                .ToListAsync();
 
-            var benches = new List<(int Side, int BenchNo)>();
-            for (int b = 1; b <= room.LeftBenches; b++) benches.Add((1, b));
-            for (int b = 1; b <= room.RightBenches; b++) benches.Add((2, b));
+            if (!string.IsNullOrEmpty(genderFilter))
+                studentsList = studentsList.Where(s => s.Gender == genderFilter).ToList();
 
-            int li = 0, ci = 0, ri = 0, seatSerial = 0;
+            // প্রতিটি ক্লাসের জন্য রোল অনুযায়ী কিউ
+            var queues = studentsList
+                .GroupBy(s => s.ClassId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => new Queue<Student>(g
+                        .OrderBy(s => { int r; return int.TryParse(s.Roll, out r) ? r : int.MaxValue; })
+                        .ToList())
+                );
 
-            foreach (var bench in benches)
+            int totalStudentsLoaded = studentsList.Count;
+
+            // বেঞ্চ স্লট (Left → Right)
+            var benchSlots = new List<(int Side, int BenchNo, int Capacity)>();
+            for (int i = 0; i < leftCaps.Count; i++) benchSlots.Add((1, i + 1, leftCaps[i]));
+            for (int i = 0; i < rightCaps.Count; i++) benchSlots.Add((2, i + 1, rightCaps[i]));
+
+            // Fallback sequential list (পজিশন ম্যাপিং না থাকলে)
+            var sequentialList = studentsList
+                .OrderBy(s => s.Class != null ? s.Class.ClassOrder : int.MaxValue)
+                .ThenBy(s => s.ClassId)
+                .ThenBy(s => { int r; return int.TryParse(s.Roll, out r) ? r : int.MaxValue; })
+                .ToList();
+            int seqIdx = 0;
+
+            int seatSerial = 0;
+            int placedCount = 0;
+
+            foreach (var bench in benchSlots)
             {
-                // Position 1 = Left Seat
-                if (li < leftStudents.Count)
+                for (int pos = 1; pos <= bench.Capacity; pos++)
                 {
-                    seatSerial++;
-                    _context.SeatPlans.Add(new SeatPlan
-                    {
-                        ExamId = examId,
-                        StudentId = leftStudents[li].Id,
-                        ExamRoomId = room.Id,
-                        SeatNo = seatSerial,
-                        BenchSide = bench.Side,
-                        BenchNumber = bench.BenchNo,
-                        PositionInBench = 1
-                    });
-                    li++;
-                }
+                    Student? studentToPlace = null;
 
-                if (hasCenter)
-                {
-                    // Position 2 = Center Seat
-                    if (ci < centerStudents.Count)
+                    if (usePositionMapping)
                     {
-                        seatSerial++;
-                        _context.SeatPlans.Add(new SeatPlan
+                        if (posMap.TryGetValue(pos, out int? mappedClassId) && mappedClassId.HasValue)
                         {
-                            ExamId = examId,
-                            StudentId = centerStudents[ci].Id,
-                            ExamRoomId = room.Id,
-                            SeatNo = seatSerial,
-                            BenchSide = bench.Side,
-                            BenchNumber = bench.BenchNo,
-                            PositionInBench = 2
-                        });
-                        ci++;
+                            if (queues.TryGetValue(mappedClassId.Value, out var q) && q.Count > 0)
+                            {
+                                studentToPlace = q.Dequeue();
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (seqIdx < sequentialList.Count)
+                        {
+                            studentToPlace = sequentialList[seqIdx];
+                            seqIdx++;
+                        }
                     }
 
-                    // Position 3 = Right Seat
-                    if (ri < rightStudents.Count)
+                    if (studentToPlace != null)
                     {
                         seatSerial++;
                         _context.SeatPlans.Add(new SeatPlan
                         {
                             ExamId = examId,
-                            StudentId = rightStudents[ri].Id,
+                            StudentId = studentToPlace.Id,
                             ExamRoomId = room.Id,
                             SeatNo = seatSerial,
                             BenchSide = bench.Side,
                             BenchNumber = bench.BenchNo,
-                            PositionInBench = 3
+                            PositionInBench = pos
                         });
-                        ri++;
-                    }
-                }
-                else
-                {
-                    // 2 per bench → Position 2 = Right Seat
-                    if (ri < rightStudents.Count)
-                    {
-                        seatSerial++;
-                        _context.SeatPlans.Add(new SeatPlan
-                        {
-                            ExamId = examId,
-                            StudentId = rightStudents[ri].Id,
-                            ExamRoomId = room.Id,
-                            SeatNo = seatSerial,
-                            BenchSide = bench.Side,
-                            BenchNumber = bench.BenchNo,
-                            PositionInBench = 2
-                        });
-                        ri++;
+                        placedCount++;
                     }
                 }
             }
 
             await _context.SaveChangesAsync();
 
-            int total = li + ci + ri;
-            string msg = $"Room {room.RoomName} ({room.Shift}): {total} জনের সিট বরাদ্দ সম্পন্ন। " +
-                         (hasCenter ? $"(L:{li} C:{ci} R:{ri}) — ৩ জন/বেঞ্চ" : $"(L:{li} R:{ri}) — ২ জন/বেঞ্চ");
-            if (li < leftStudents.Count) msg += $" ⚠️ Left: {leftStudents.Count - li} বাদ";
-            if (hasCenter && ci < centerStudents.Count) msg += $" ⚠️ Center: {centerStudents.Count - ci} বাদ";
-            if (ri < rightStudents.Count) msg += $" ⚠️ Right: {rightStudents.Count - ri} বাদ";
+            int totalCapacity = benchSlots.Sum(b => b.Capacity);
+            string msg = $"{placedCount} জন শিক্ষার্থীর আসন বণ্টন সম্পন্ন হয়েছে (মোট ধারণক্ষমতা: {totalCapacity})।";
+            int unplaced = totalStudentsLoaded - placedCount;
+            if (unplaced > 0)
+                msg += $" ⚠️ {unplaced} জন আসন না পেয়ে বাদ পড়েছে।";
 
-            await _logService.LogAsync("Create", $"Seats assigned for Room '{room.RoomName}' ({room.Shift}): {total}");
+            await _logService.LogAsync("Create", $"Seats assigned for Room '{room.RoomName}' ({room.Shift}): {placedCount}");
             TempData["Success"] = msg;
-            return RedirectToAction(nameof(Assign), new { examId });
+            return RedirectToAction(nameof(RoomFlow), new { examId, selectedRoomId = roomId });
         }
 
         // ============================================================
-        // CLEAR ROOM
+        // CLEAR ROOM ASSIGNMENTS
         // ============================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -363,7 +419,7 @@ namespace NADRMS.Controllers
             _context.SeatPlans.RemoveRange(plans);
             await _context.SaveChangesAsync();
             TempData["Success"] = "রুমের সব বরাদ্দ মুছে ফেলা হয়েছে।";
-            return RedirectToAction(nameof(Assign), new { examId });
+            return RedirectToAction(nameof(RoomFlow), new { examId, selectedRoomId = roomId });
         }
 
         // ============================================================
@@ -477,22 +533,18 @@ namespace NADRMS.Controllers
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
 
-            // Base query
             var plansQuery = _context.SeatPlans
                 .Include(sp => sp.Student).ThenInclude(s => s!.Class)
                 .Include(sp => sp.Student).ThenInclude(s => s!.Section)
                 .Include(sp => sp.ExamRoom)
                 .Where(sp => sp.ExamId == examId.Value && sp.Student != null);
 
-            // Filter: Class
             if (classId.HasValue && classId > 0)
                 plansQuery = plansQuery.Where(sp => sp.Student!.ClassId == classId.Value);
 
-            // Filter: Section
             if (sectionId.HasValue && sectionId > 0)
                 plansQuery = plansQuery.Where(sp => sp.Student!.SectionId == sectionId.Value);
 
-            // Filter: Roll (contains)
             if (!string.IsNullOrWhiteSpace(roll))
             {
                 var rollTrim = roll.Trim();
@@ -501,18 +553,12 @@ namespace NADRMS.Controllers
 
             var plans = await plansQuery.ToListAsync();
 
-            // Sort by Class → Section → Roll (numeric)
             plans = plans
                 .OrderBy(sp => sp.Student!.Class != null ? sp.Student.Class.ClassOrder : int.MaxValue)
                 .ThenBy(sp => sp.Student!.Section != null ? sp.Student.Section.SectionName : "")
-                .ThenBy(sp =>
-                {
-                    int r;
-                    return int.TryParse(sp.Student!.Roll, out r) ? r : int.MaxValue;
-                })
+                .ThenBy(sp => { int r; return int.TryParse(sp.Student!.Roll, out r) ? r : int.MaxValue; })
                 .ToList();
 
-            // Build AdmitCardViewModel list
             var cards = new List<AdmitCardViewModel>();
             foreach (var sp in plans)
             {
@@ -547,30 +593,9 @@ namespace NADRMS.Controllers
             return View(cards);
         }
 
-        // হেল্পার: Exam + Class + Group অনুযায়ী সাবজেক্টের তালিকা
-        private async Task<List<AdmitSubjectItem>> GetSubjectsForAdmitAsync(int examId, int classId, string? studentGroup)
-        {
-            var examSubjects = await _context.ExamSubjects
-                .Include(es => es.Subject)
-                .Where(es => es.ExamId == examId && es.ClassId == classId)
-                .ToListAsync();
-
-            var filtered = examSubjects
-                .Where(es => es.Subject != null)
-                .Select(es => es.Subject!)
-                .Where(s => string.IsNullOrWhiteSpace(s.Group) ||
-                            (!string.IsNullOrWhiteSpace(studentGroup) && s.Group == studentGroup))
-                .OrderBy(s => s.SubjectOrder)
-                .ThenBy(s => s.Id)
-                .ToList();
-
-            return filtered.Select(s => new AdmitSubjectItem
-            {
-                SubjectCode = s.SubjectCode ?? "-",
-                SubjectName = s.SubjectName
-            }).ToList();
-        }
-
+        // ============================================================
+        // DESK LABEL
+        // ============================================================
         [HttpGet]
         public async Task<IActionResult> DeskLabel(int? examId, int? roomId)
         {
@@ -596,7 +621,8 @@ namespace NADRMS.Controllers
 
             ViewBag.MadrasahName = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah";
             ViewBag.MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
-            ViewBag.Address = setting?.BoardName ?? "Norsingpur,Dowarabazar,Sunamganj"; 
+            ViewBag.Address = setting?.BoardName ?? "Norsingpur,Dowarabazar,Sunamganj";
+
             var rooms = await _context.ExamRooms
                 .Where(r => r.ExamId == examId)
                 .OrderBy(r => r.Shift).ThenBy(r => r.RoomType).ThenBy(r => r.RoomName)
@@ -604,10 +630,11 @@ namespace NADRMS.Controllers
             ViewBag.RoomList = new SelectList(rooms, "Id", "RoomName", roomId);
 
             var query = _context.SeatPlans
-    .Include(sp => sp.Student).ThenInclude(s => s!.Class)
-    .Include(sp => sp.Student).ThenInclude(s => s!.Section)
-    .Include(sp => sp.ExamRoom)
-    .Where(sp => sp.ExamId == examId && sp.Student != null);
+                .Include(sp => sp.Student).ThenInclude(s => s!.Class)
+                .Include(sp => sp.Student).ThenInclude(s => s!.Section)
+                .Include(sp => sp.ExamRoom)
+                .Where(sp => sp.ExamId == examId && sp.Student != null);
+
             if (roomId.HasValue && roomId > 0)
                 query = query.Where(sp => sp.ExamRoomId == roomId);
 
@@ -618,6 +645,66 @@ namespace NADRMS.Controllers
                 .ToListAsync();
 
             return View(plans);
+        }
+
+        // ============================================================
+        // HELPERS
+        // ============================================================
+        private async Task<List<AdmitSubjectItem>> GetSubjectsForAdmitAsync(int examId, int classId, string? studentGroup)
+        {
+            var examSubjects = await _context.ExamSubjects
+                .Include(es => es.Subject)
+                .Where(es => es.ExamId == examId && es.ClassId == classId)
+                .ToListAsync();
+
+            var filtered = examSubjects
+                .Where(es => es.Subject != null)
+                .Select(es => es.Subject!)
+                .Where(s => string.IsNullOrWhiteSpace(s.Group) ||
+                            (!string.IsNullOrWhiteSpace(studentGroup) && s.Group == studentGroup))
+                .OrderBy(s => s.SubjectOrder)
+                .ThenBy(s => s.Id)
+                .ToList();
+
+            return filtered.Select(s => new AdmitSubjectItem
+            {
+                SubjectCode = s.SubjectCode ?? "-",
+                SubjectName = s.SubjectName
+            }).ToList();
+        }
+
+        // বেঞ্চ কনফিগ পার্স করার হেল্পার (ক্যাপাসিটি ১–৪ জন)
+        private (List<int> Left, List<int> Right) ParseBenchConfig(string? config, int fallbackLeft, int fallbackRight, int fallbackPerBench)
+        {
+            var left = new List<int>();
+            var right = new List<int>();
+
+            if (!string.IsNullOrWhiteSpace(config))
+            {
+                var parts = config.Split(';', StringSplitOptions.RemoveEmptyEntries);
+                foreach (var part in parts)
+                {
+                    var kv = part.Split(':', 2);
+                    if (kv.Length != 2) continue;
+
+                    var caps = kv[1].Split(',', StringSplitOptions.RemoveEmptyEntries)
+                        .Select(x => int.TryParse(x.Trim(), out int v) ? Math.Clamp(v, 1, 4) : 2)
+                        .ToList();
+
+                    if (kv[0].Trim().Equals("L", StringComparison.OrdinalIgnoreCase))
+                        left.AddRange(caps);
+                    else if (kv[0].Trim().Equals("R", StringComparison.OrdinalIgnoreCase))
+                        right.AddRange(caps);
+                }
+            }
+
+            if (!left.Any() && fallbackLeft > 0)
+                for (int i = 0; i < fallbackLeft; i++) left.Add(Math.Clamp(fallbackPerBench, 1, 4));
+
+            if (!right.Any() && fallbackRight > 0)
+                for (int i = 0; i < fallbackRight; i++) right.Add(Math.Clamp(fallbackPerBench, 1, 4));
+
+            return (left, right);
         }
     }
 }

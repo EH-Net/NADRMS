@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225043403_AddRoomShiftAndMixedType";
+    public override string LastMigrationId => "20261228153826_AddPositionClassMapping";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -193,6 +193,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
 
+                b.Property<string>("BenchConfig")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
                 b.Property<int?>("CenterSeatClassId")
                     .HasColumnType("int");
 
@@ -204,6 +208,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int?>("LeftSeatClassId")
                     .HasColumnType("int");
+
+                b.Property<string>("PositionClassMapping")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
                 b.Property<string>("Remarks")
                     .HasMaxLength(200)
@@ -224,6 +232,10 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(10)
                     .HasColumnType("nvarchar(10)");
+
+                b.Property<string>("SelectedClassIds")
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
 
                 b.Property<string>("Shift")
                     .IsRequired()

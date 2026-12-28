@@ -1,0 +1,413 @@
+﻿@model List<NADRMS.Models.SeatPlan>
+@{
+    ViewData["Title"] = "Room Setup & Seat Assign";
+    int examId = ViewBag.ExamId != null ? (int)ViewBag.ExamId : 0;
+    var rooms = ViewBag.Rooms as List<NADRMS.Models.ExamRoom> ?? new List<NADRMS.Models.ExamRoom>();
+    var classes = ViewBag.ClassList as List<NADRMS.Models.Classes> ?? new List<NADRMS.Models.Classes>();
+    int? selectedRoomId = ViewBag.SelectedRoomId as int?;
+    var selectedRoom = rooms.FirstOrDefault(r => r.Id == selectedRoomId);
+
+    var selectedClassIds = (selectedRoom?.SelectedClassIds ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(x => int.TryParse(x, out int v) ? v : 0)
+        .Where(v => v > 0)
+        .ToHashSet();
+
+    var leftCaps = ViewBag.LeftCaps as List<int> ?? new List<int>();
+    var rightCaps = ViewBag.RightCaps as List<int> ?? new List<int>();
+    var posMap = ViewBag.PositionClassMap as Dictionary<int, int> ?? new Dictionary<int, int>();
+    int maxBenchCap = ViewBag.MaxBenchCap != null ? (int)ViewBag.MaxBenchCap : 3;
+}
+
+<div class="max-w-3xl mx-auto px-4 py-6">
+
+    <!-- Exam Selection -->
+    <div class="bg-white shadow rounded-lg p-4 mb-6">
+        <form asp-action="RoomFlow" method="get" class="flex gap-3 items-end">
+            <div class="flex-1">
+                <label class="block text-xs font-semibold mb-1">পরীক্ষা (Exam)</label>
+                <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-3 py-2 border rounded text-sm" required>
+                    <option value="">-- Select Exam --</option>
+                </select>
+            </div>
+            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-5 rounded text-sm">
+                Load
+            </button>
+        </form>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="bg-green-100 border border-green-400 text-green-800 px-4 py-2 rounded mb-4 text-sm">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="bg-red-100 border border-red-400 text-red-800 px-4 py-2 rounded mb-4 text-sm">@TempData["Error"]</div>
+    }
+
+    @if (examId > 0)
+    {
+        <!-- STEP 1, 2, 3 -->
+        <form asp-action="SaveRoomFlow" method="post" id="RoomForm">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="examId" value="@examId" />
+            <input type="hidden" name="benchConfig" id="BenchConfigInput" value="L:3,2;R:3,2" />
+
+            <!-- ১. রুমের তথ্য দিন -->
+            <div class="bg-white shadow rounded-lg p-4 mb-2 border border-slate-200">
+                <h3 class="font-bold text-slate-800 mb-3">১. রুমের তথ্য দিন</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">রুম নম্বর</label>
+                        <input name="roomName" class="w-full px-3 py-2 border rounded text-sm" placeholder="যেমন: ১০১" required />
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">শিফট</label>
+                        <select name="shift" class="w-full px-3 py-2 border rounded text-sm" required>
+                            <option value="Morning">সকাল (Morning)</option>
+                            <option value="Afternoon">বিকাল (Afternoon)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">জেন্ডার</label>
+                        <select name="roomType" class="w-full px-3 py-2 border rounded text-sm" required>
+                            <option value="Boys">ছেলে (Boys)</option>
+                            <option value="Girls">মেয়ে (Girls)</option>
+                            <option value="Mixed">ছেলে ও মেয়ে (Mixed)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center text-2xl text-slate-400 my-1">↓</div>
+
+            <!-- ২. দুই পাশের বেঞ্চ সাজান -->
+            <div class="bg-white shadow rounded-lg p-4 mb-2 border border-slate-200">
+                <h3 class="font-bold text-slate-800 mb-3">২. দুই পাশের বেঞ্চ সাজান</h3>
+
+                <div class="mb-4">
+                    <div class="text-sm font-semibold mb-2">বাম পাশ</div>
+                    <div id="LeftBenches" class="flex flex-wrap gap-2 mb-2"></div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="addBench('L')" class="border px-3 py-1.5 rounded text-sm hover:bg-slate-50">+ বেঞ্চ যোগ</button>
+                        <button type="button" onclick="removeBench('L')" class="border px-3 py-1.5 rounded text-sm hover:bg-slate-50">− শেষ বেঞ্চ বাদ</button>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="text-sm font-semibold mb-2">ডান পাশও একইভাবে</div>
+                    <div id="RightBenches" class="flex flex-wrap gap-2 mb-2"></div>
+                    <div class="flex gap-2">
+                        <button type="button" onclick="addBench('R')" class="border px-3 py-1.5 rounded text-sm hover:bg-slate-50">+ বেঞ্চ যোগ</button>
+                        <button type="button" onclick="removeBench('R')" class="border px-3 py-1.5 rounded text-sm hover:bg-slate-50">− শেষ বেঞ্চ বাদ</button>
+                    </div>
+                </div>
+
+                <p class="text-xs text-slate-500 mt-3">
+                    💡 যেকোনো বেঞ্চের বাটনে ক্লিক করলে ধারণক্ষমতা <strong>১ → ২ → ৩ → ৪ → ১</strong> এভাবে পরিবর্তন হবে।
+                </p>
+            </div>
+
+            <div class="text-center text-2xl text-slate-400 my-1">↓</div>
+
+            <!-- ৩. রুম সেভ করুন -->
+            <div class="mb-4">
+                <button type="submit" class="w-full bg-green-100 border border-green-700 text-green-900 font-bold py-3 rounded-lg hover:bg-green-200">
+                    ৩. রুম সেভ করুন
+                </button>
+            </div>
+        </form>
+
+        <div class="text-center text-2xl text-slate-400 my-1">↓</div>
+
+        <!-- STEP 4, 5 -->
+        @if (rooms.Any())
+        {
+            <form asp-action="AssignRoomFlow" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="examId" value="@examId" />
+
+                <!-- ৪. রুম ও ক্লাস বাছাই করুন -->
+                <div class="bg-white shadow rounded-lg p-4 mb-2 border border-slate-200">
+                    <h3 class="font-bold text-slate-800 mb-3">৪. রুম ও ক্লাস বাছাই করুন</h3>
+
+                    <div class="mb-3">
+                        <label class="block text-xs font-semibold mb-1">রুম সিলেক্ট করুন</label>
+                        <select name="roomId" id="RoomSelect" class="w-full px-3 py-2 border rounded text-sm" required>
+                            <option value="">-- Select Room --</option>
+                            @foreach (var r in rooms)
+                            {
+                                <option value="@r.Id" selected="@(r.Id == selectedRoomId)">
+                                    @r.RoomName (@(r.Shift == "Morning" ? "সকাল" : "বিকাল")) - @(r.RoomType == "Boys" ? "ছেলে" : r.RoomType == "Girls" ? "মেয়ে" : "মিক্সড")
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold mb-1">ক্লাস বাছাই করুন (একাধিক সিলেক্ট করা যাবে)</label>
+                        <div class="flex flex-wrap gap-4 mt-1">
+                            @foreach (var c in classes)
+                            {
+                                bool isChecked = selectedClassIds.Contains(c.Id);
+                                <label class="flex items-center gap-1.5 text-sm cursor-pointer">
+                                    <input type="checkbox" name="classIds" value="@c.Id" checked="@isChecked" class="h-4 w-4" />
+                                    <span>@c.ClassName</span>
+                                </label>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Position-wise Class Mapping -->
+                    <div class="mt-4 pt-3 border-t border-slate-200">
+                        <label class="block text-sm font-bold text-slate-800 mb-1">
+                            বেঞ্চের পজিশন অনুযায়ী ক্লাস ম্যাপিং
+                            <span class="text-xs font-normal text-slate-500">(ঐচ্ছিক—না দিলে রোল অনুযায়ী ধারাবাহিকভাবে বসবে)</span>
+                        </label>
+                        <p class="text-xs text-slate-500 mb-2">
+                            প্রতিটি বেঞ্চের বাম দিক থেকে ১ম, ২য়, ৩য় ও ৪র্থ আসনে কোন ক্লাসের শিক্ষার্থী বসবে তা নির্ধারণ করুন।
+                        </p>
+
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <!-- Position 1: বাম -->
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">১ম আসন (বাম পাশ)</label>
+                                <select name="pos1ClassId" class="w-full px-2 py-1.5 border rounded text-sm">
+                                    <option value="">-- None --</option>
+                                    @foreach (var c in classes)
+                                    {
+                                        bool sel = posMap.ContainsKey(1) && posMap[1] == c.Id;
+                                        <option value="@c.Id" selected="@sel">@c.ClassName</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <!-- Position 2: মাঝখানে -->
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">২য় আসন (মাঝখানে)</label>
+                                <select name="pos2ClassId" class="w-full px-2 py-1.5 border rounded text-sm">
+                                    <option value="">-- None --</option>
+                                    @foreach (var c in classes)
+                                    {
+                                        bool sel = posMap.ContainsKey(2) && posMap[2] == c.Id;
+                                        <option value="@c.Id" selected="@sel">@c.ClassName</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <!-- Position 3: ডান -->
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">৩য় আসন (ডান পাশ)</label>
+                                <select name="pos3ClassId" class="w-full px-2 py-1.5 border rounded text-sm">
+                                    <option value="">-- None --</option>
+                                    @foreach (var c in classes)
+                                    {
+                                        bool sel = posMap.ContainsKey(3) && posMap[3] == c.Id;
+                                        <option value="@c.Id" selected="@sel">@c.ClassName</option>
+                                    }
+                                </select>
+                            </div>
+
+                            <!-- Position 4 (যদি ৪ জনের বেঞ্চ থাকে) -->
+                            @if (maxBenchCap >= 4 || posMap.ContainsKey(4))
+                            {
+                                <div>
+                                    <label class="block text-xs font-semibold mb-1">৪র্থ আসন (শেষের পরে)</label>
+                                    <select name="pos4ClassId" class="w-full px-2 py-1.5 border rounded text-sm">
+                                        <option value="">-- None --</option>
+                                        @foreach (var c in classes)
+                                        {
+                                            bool sel = posMap.ContainsKey(4) && posMap[4] == c.Id;
+                                            <option value="@c.Id" selected="@sel">@c.ClassName</option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center text-2xl text-slate-400 my-1">↓</div>
+
+                <!-- ৫. আসন বণ্টন করুন -->
+                <div class="mb-6">
+                    <button type="submit" class="w-full bg-green-100 border border-green-700 text-green-900 font-bold py-3 rounded-lg hover:bg-green-200">
+                        ৫. আসন বণ্টন করুন
+                    </button>
+                </div>
+            </form>
+        }
+        else
+        {
+            <div class="bg-blue-50 border border-blue-200 text-blue-800 p-3 rounded text-sm mb-4">
+                💡 উপরে ১–৩ ধাপ সম্পন্ন করে প্রথম রুম সেভ করুন। তারপর ৪–৫ ধাপ দেখাবে।
+            </div>
+        }
+
+        <!-- SEAT PLAN PREVIEW -->
+        @if (selectedRoom != null && Model.Any())
+        {
+            <div class="bg-white shadow rounded-lg p-4 border border-slate-200 mt-6">
+                <div class="flex justify-between items-center mb-3 border-b pb-2">
+                    <div>
+                        <h3 class="font-bold text-lg">
+                            সিট প্ল্যান: রুম @selectedRoom.RoomName (@(selectedRoom.Shift == "Morning" ? "সকাল" : "বিকাল"))
+                        </h3>
+                        <p class="text-xs text-slate-500">
+                            মোট আসন বরাদ্দ: @Model.Count | মোট ধারণক্ষমতা: @(leftCaps.Sum() + rightCaps.Sum())
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <a asp-action="AllAdmitCards" asp-route-examId="@examId" class="bg-amber-600 text-white px-3 py-1.5 rounded text-xs font-semibold">Admit Cards</a>
+                        <a asp-action="DeskLabel" asp-route-examId="@examId" asp-route-roomId="@selectedRoom.Id" class="bg-indigo-600 text-white px-3 py-1.5 rounded text-xs font-semibold">Desk Labels</a>
+                    </div>
+                </div>
+
+                <!-- Position Mapping Legend -->
+                @if (posMap.Any())
+                {
+                    <div class="mb-3 text-xs bg-slate-50 border rounded p-2 flex flex-wrap gap-3">
+                        <span class="font-bold text-slate-700">পজিশন ম্যাপিং:</span>
+                        @foreach (var kv in posMap.OrderBy(k => k.Key))
+                        {
+                            var cls = classes.FirstOrDefault(c => c.Id == kv.Value);
+                            <span>📍 @(kv.Key) নং আসন: <strong>@(cls?.ClassName ?? "-")</strong></span>
+                        }
+                    </div>
+                }
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- বাম পাশ -->
+                    <div>
+                        <div class="text-center text-xs font-bold text-slate-500 uppercase mb-2">⬅️ বাম পাশ (Left)</div>
+                        @for (int i = 0; i < leftCaps.Count; i++)
+                        {
+                            int benchNo = i + 1;
+                            int cap = leftCaps[i];
+                            var benchSeats = Model.Where(sp => sp.BenchSide == 1 && sp.BenchNumber == benchNo).OrderBy(sp => sp.PositionInBench).ToList();
+
+                            <div class="mb-2 border rounded p-1.5 bg-slate-50">
+                                <div class="text-[11px] font-bold text-slate-600 mb-1">বেঞ্চ @benchNo (@cap জন)</div>
+                                <div class="flex gap-1">
+                                    @for (int p = 1; p <= cap; p++)
+                                    {
+                                        var seat = benchSeats.FirstOrDefault(s => s.PositionInBench == p);
+                                        <div class="flex-1 border rounded p-1 text-center text-xs @(seat != null ? "bg-blue-50 border-blue-300" : "bg-white border-dashed text-slate-300")">
+                                            @if (seat != null)
+                                            {
+                                                <div class="font-bold">@seat.Student?.Roll</div>
+                                                <div class="text-[9px] truncate" title="@seat.Student?.Name">@seat.Student?.Name</div>
+                                                <div class="text-[8px] text-slate-500">@(seat.Student?.Class?.ClassName)</div>
+                                            }
+                                            else
+                                            {
+                                                <span>খালি</span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+
+                    <!-- ডান পাশ -->
+                    <div>
+                        <div class="text-center text-xs font-bold text-slate-500 uppercase mb-2">ডান পাশ (Right) ➡️</div>
+                        @for (int i = 0; i < rightCaps.Count; i++)
+                        {
+                            int benchNo = i + 1;
+                            int cap = rightCaps[i];
+                            var benchSeats = Model.Where(sp => sp.BenchSide == 2 && sp.BenchNumber == benchNo).OrderBy(sp => sp.PositionInBench).ToList();
+
+                            <div class="mb-2 border rounded p-1.5 bg-slate-50">
+                                <div class="text-[11px] font-bold text-slate-600 mb-1">বেঞ্চ @benchNo (@cap জন)</div>
+                                <div class="flex gap-1">
+                                    @for (int p = 1; p <= cap; p++)
+                                    {
+                                        var seat = benchSeats.FirstOrDefault(s => s.PositionInBench == p);
+                                        <div class="flex-1 border rounded p-1 text-center text-xs @(seat != null ? "bg-green-50 border-green-300" : "bg-white border-dashed text-slate-300")">
+                                            @if (seat != null)
+                                            {
+                                                <div class="font-bold">@seat.Student?.Roll</div>
+                                                <div class="text-[9px] truncate" title="@seat.Student?.Name">@seat.Student?.Name</div>
+                                                <div class="text-[8px] text-slate-500">@(seat.Student?.Class?.ClassName)</div>
+                                            }
+                                            else
+                                            {
+                                                <span>খালি</span>
+                                            }
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    }
+</div>
+
+@section Scripts {
+    <script>
+        let benchData = { L: [3, 2], R: [3, 2] };
+
+        function renderBenches() {
+            ['L', 'R'].forEach(side => {
+                const container = document.getElementById(side === 'L' ? 'LeftBenches' : 'RightBenches');
+                if (!container) return;
+                container.innerHTML = '';
+
+                benchData[side].forEach((cap, idx) => {
+                    const btn = document.createElement('div');
+                    btn.className = 'px-3 py-1.5 rounded border bg-blue-50 border-blue-400 text-sm font-semibold cursor-pointer select-none hover:bg-blue-100';
+                    btn.textContent = `বেঞ্চ ${idx + 1}: ${cap} জন`;
+                    btn.onclick = () => {
+                        let cur = benchData[side][idx] || 1;
+                        benchData[side][idx] = cur >= 4 ? 1 : cur + 1;
+                        updateConfigAndRender();
+                    };
+                    container.appendChild(btn);
+                });
+            });
+            updateConfigInput();
+        }
+
+        function addBench(side) {
+            benchData[side].push(2);
+            updateConfigAndRender();
+        }
+
+        function removeBench(side) {
+            if (benchData[side].length > 1) {
+                benchData[side].pop();
+                updateConfigAndRender();
+            }
+        }
+
+        function updateConfigInput() {
+            const cfg = `L:${benchData.L.join(',')};R:${benchData.R.join(',')}`;
+            const input = document.getElementById('BenchConfigInput');
+            if (input) input.value = cfg;
+        }
+
+        function updateConfigAndRender() {
+            updateConfigInput();
+            renderBenches();
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            renderBenches();
+
+            const roomSelect = document.getElementById('RoomSelect');
+            if (roomSelect) {
+                roomSelect.addEventListener('change', function () {
+                    const rid = this.value;
+                    if (!rid) return;
+                    window.location.href = '@Url.Action("RoomFlow", "SeatPlan")?examId=@examId&selectedRoomId=' + rid;
+                });
+            }
+        });
+    </script>
+}
