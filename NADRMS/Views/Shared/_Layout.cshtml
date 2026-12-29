@@ -51,110 +51,32 @@
     <script src="https://unpkg.com/lucide@latest"></script>
 
     <style>
-        body {
-            font-family: Inter, 'Hind Siliguri', sans-serif;
-        }
-
-        .auth-page {
-            background: #f5f7fa;
-        }
-
-        .auth-card {
-            width: 100%;
-            max-width: 460px;
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: 12px;
-            padding: 28px 48px 32px;
-        }
-
+        body { font-family: Inter, 'Hind Siliguri', sans-serif; }
+        .auth-page { background: #f5f7fa; }
+        .auth-card { width: 100%; max-width: 460px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 28px 48px 32px; }
         @@media (max-width: 480px) {
-            .auth-page {
-                background: #fff;
-            }
-
-            .auth-card {
-                border: 0;
-                padding: 0;
-            }
+            .auth-page { background: #fff; }
+            .auth-card { border: 0; padding: 0; }
         }
         /* Login.cshtml-এর নিজস্ব কার্ড থাকলে সেটি সমতল করা */
-        .auth-box div {
-            max-width: 100% !important;
-            margin-left: 0 !important;
-            margin-right: 0 !important;
-            padding-left: 0 !important;
-            padding-right: 0 !important;
-            box-shadow: none !important;
-            border-color: transparent !important;
-            background: transparent !important;
-        }
+        .auth-box div { max-width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; box-shadow: none !important; border-color: transparent !important; background: transparent !important; }
         /* ফাঁকা জায়গা কমানো */
-        .auth-box div {
-            min-height: 0 !important;
-        }
-
-        .auth-box > *, .auth-box > * > div:first-child {
-            margin-top: 0 !important;
-            padding-top: 0 !important;
-        }
-
+        .auth-box div { min-height: 0 !important; }
+        .auth-box > *, .auth-box > * > div:first-child { margin-top: 0 !important; padding-top: 0 !important; }
         .auth-box input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=submit]) {
-            width: 100% !important;
-            height: 50px;
-            padding: 0 16px !important;
-            border: 1px solid #909697 !important;
-            border-radius: 6px !important;
-            background: #fff !important;
-            font-size: 16px;
+            width: 100% !important; height: 50px; padding: 0 16px !important; border: 1px solid #909697 !important; border-radius: 6px !important; background: #fff !important; font-size: 16px;
         }
-
-        .auth-box input:focus {
-            border-color: #1d4ed8 !important;
-            outline: 2px solid #1d4ed8;
-        }
-
+        .auth-box input:focus { border-color: #1d4ed8 !important; outline: 2px solid #1d4ed8; }
         .auth-box button[type=submit], .auth-box input[type=submit] {
-            width: 100% !important;
-            min-height: 50px;
-            margin-top: 8px;
-            border: 0 !important;
-            border-radius: 999px !important;
-            background: #1d4ed8 !important;
-            color: #fff !important;
-            font-size: 16px;
-            font-weight: 700;
-            cursor: pointer;
+            width: 100% !important; min-height: 50px; margin-top: 8px; border: 0 !important; border-radius: 999px !important; background: #1d4ed8 !important; color: #fff !important; font-size: 16px; font-weight: 700; cursor: pointer;
         }
-
-            .auth-box button[type=submit]:hover, .auth-box input[type=submit]:hover {
-                background: #1e3a8a !important;
-            }
-
-        .auth-box a {
-            color: #1d4ed8;
-            font-weight: 600;
-        }
-
-        .auth-box label {
-            font-size: 14px;
-            font-weight: 600;
-        }
-
+        .auth-box button[type=submit]:hover, .auth-box input[type=submit]:hover { background: #1e3a8a !important; }
+        .auth-box a { color: #1d4ed8; font-weight: 600; }
+        .auth-box label { font-size: 14px; font-weight: 600; }
         @@media print {
-            header, nav, aside, footer, .no-print {
-                display: none !important;
-            }
-
-            body {
-                background: #fff !important;
-            }
-
-            .shell, main {
-                margin: 0 !important;
-                padding: 0 !important;
-                max-width: none !important;
-            }
+            header, nav, aside, footer, .no-print { display: none !important; }
+            body { background: #fff !important; }
+            .shell, main { margin: 0 !important; padding: 0 !important; max-width: none !important; }
         }
     </style>
 </head>
