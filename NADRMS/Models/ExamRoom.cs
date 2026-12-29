@@ -42,9 +42,15 @@ namespace NADRMS.Models
         // সিলেক্ট করা ক্লাসের আইডি: যেমন "1,2,3"
         [StringLength(200)]
         public string? SelectedClassIds { get; set; }
+
+        // বাম পাশে ছেলে ও ডান পাশে মেয়ে বসবে কিনা (Mixed রুমের জন্য)
+        [Display(Name = "Boys Left / Girls Right")]
+        public bool SplitGenderBySide { get; set; } = false;
+
         // পজিশন অনুযায়ী ক্লাস ম্যাপিং: যেমন "1:2,2:3,3:4,4:5" (Position:ClassId)
         [StringLength(200)]
         public string? PositionClassMapping { get; set; }
+
 
         // পুরোনো কোডের সাথে সামঞ্জস্যের জন্য
         public int? LeftSeatClassId { get; set; }

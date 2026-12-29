@@ -3,15 +3,222 @@
     ViewData["Title"] = "Admit Cards";
     var examId = ViewBag.ExamId as int?;
     var classId = ViewBag.ClassId as int?;
-    var sectionId = ViewBag.SectionId as int?;
     string roll = ViewBag.Roll as string ?? "";
 }
 
 <style>
-    /* A4 পেজে ২টি Admit Card (প্রতি অর্ধে একটি) */
+    .bar {
+        max-width: 200mm;
+        margin: 12px auto;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+    }
+
+        .bar form {
+            display: contents;
+        }
+
+        .bar select, .bar input, .bar button, .bar a.btn {
+            height: 40px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 0 10px;
+            font-size: 14px;
+            background: #fff;
+        }
+
+        .bar select {
+            flex: 1 1 130px;
+        }
+
+        .bar input {
+            width: 90px;
+        }
+
+        .bar button, .bar a.btn {
+            cursor: pointer;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .bar .print {
+            background: #065f46;
+            border-color: #065f46;
+            color: #fff;
+            margin-left: auto;
+        }
+
+    .note {
+        max-width: 200mm;
+        margin: 0 auto 10px;
+        font-size: 13px;
+        color: #475569;
+    }
+
+    .sheet {
+        overflow-x: auto;
+    }
+
+    .ac {
+        box-sizing: border-box;
+        width: 200mm;
+        min-height: 140mm;
+        margin: 0 auto 5mm;
+        padding: 4mm;
+        background: #fff;
+        color: #111827;
+        border: 2px solid #065f46;
+        outline: 1px solid #065f46;
+        outline-offset: -5px;
+        display: flex;
+        flex-direction: column;
+        gap: 2.5mm;
+        font-size: 10.5px;
+        line-height: 1.3;
+    }
+
+    .ac-head {
+        display: flex;
+        align-items: center;
+        gap: 4mm;
+        border-bottom: 2px solid #065f46;
+        padding-bottom: 2mm;
+    }
+
+        .ac-head img.logo {
+            width: 17mm;
+            height: 17mm;
+            object-fit: contain;
+        }
+
+    .ac-title {
+        flex: 1;
+        text-align: center;
+    }
+
+        .ac-title .bn {
+            font-size: 19px;
+            font-weight: 800;
+            color: #065f46;
+        }
+
+        .ac-title .en {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+
+        .ac-title .exam {
+            font-size: 11px;
+            margin-top: 1mm;
+        }
+
+    .ac-tag {
+        display: inline-block;
+        margin-top: 1mm;
+        padding: 1px 14px;
+        border-radius: 20px;
+        background: #065f46;
+        color: #fff;
+        font-weight: 800;
+        letter-spacing: 1px;
+    }
+
+    .photo {
+        width: 22mm;
+        height: 27mm;
+        border: 1px solid #065f46;
+        object-fit: cover;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #94a3b8;
+    }
+
+    .keys {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        border: 1px solid #065f46;
+    }
+
+        .keys div {
+            text-align: center;
+            padding: 1.5mm;
+            border-left: 1px solid #065f46;
+            background: #ecfdf5;
+        }
+
+            .keys div:first-child {
+                border-left: 0;
+            }
+
+        .keys span {
+            display: block;
+            font-size: 9px;
+            color: #475569;
+        }
+
+        .keys b {
+            font-size: 17px;
+        }
+
+    .ac table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .ac th, .ac td {
+        border: 1px solid #94a3b8;
+        padding: 1px 5px;
+        text-align: left;
+    }
+
+    .ac th {
+        background: #f1f5f9;
+        white-space: nowrap;
+        width: 1%;
+    }
+
+    .ac table.subs th {
+        width: auto;
+    }
+
+    .ac .code {
+        width: 16mm;
+        text-align: center;
+    }
+
+    .bottom {
+        margin-top: auto;
+    }
+
+    .signs {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 7mm;
+        text-align: center;
+        font-weight: 700;
+    }
+
+        .signs div {
+            width: 55mm;
+            border-top: 1px solid #111827;
+            padding-top: 1mm;
+        }
+
+    .rules {
+        margin: 2mm 0 0;
+        padding: 1.5mm 2mm 0;
+        border-top: 1px dashed #94a3b8;
+        font-size: 9px;
+    }
+
     @@page {
         size: A4 portrait;
-        margin: 4mm;
+        margin: 5mm;
     }
 
     @@media print {
@@ -19,32 +226,29 @@
             display: none !important;
         }
 
-        body {
-            background: white !important;
+        html, body, main, main > div {
+            background: #fff !important;
             margin: 0 !important;
             padding: 0 !important;
+            max-width: none !important;
+            min-height: 0 !important;
         }
 
-        .admit-wrapper {
-            page-break-inside: avoid;
-            margin: 0 0 3mm 0 !important;
-            padding: 0 !important;
+        .sheet {
+            overflow: visible;
         }
 
-            .admit-wrapper.page-break-after {
-                page-break-after: always;
+        .ac {
+            break-inside: avoid;
+        }
+
+            .ac.second {
+                margin-bottom: 0;
             }
 
-        .admit-box {
-            border: 1.5px solid #000 !important;
-            padding: 2mm !important;
-        }
-
-        .max-w-5xl {
-            max-width: 100% !important;
-            padding: 0 !important;
-            margin: 0 !important;
-        }
+            .ac.page-end {
+                break-after: page;
+            }
 
         * {
             -webkit-print-color-adjust: exact !important;
@@ -53,258 +257,106 @@
     }
 </style>
 
-<div class="max-w-5xl mx-auto px-4">
-
-    <!-- FILTER FORM (No-Print) -->
-    <div class="no-print bg-white shadow rounded-lg p-4 mt-4 mb-4">
-        <h2 class="text-lg font-bold text-slate-800 mb-3">🎫 Admit Card Download (Class / Section / Roll)</h2>
-
-        <form asp-action="AllAdmitCards" method="get" class="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
-            <div class="md:col-span-2">
-                <label class="block text-xs font-semibold mb-1">পরীক্ষা (Exam)</label>
-                <select name="examId" asp-items="ViewBag.ExamList" class="w-full px-2 py-1.5 border rounded text-sm" required>
-                    <option value="">-- Select Exam --</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold mb-1">ক্লাস (Class)</label>
-                <select name="classId" id="ClassSelect" asp-items="ViewBag.ClassList" class="w-full px-2 py-1.5 border rounded text-sm">
-                    <option value="">-- All Classes --</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold mb-1">সেকশন (Section)</label>
-                <select name="sectionId" id="SectionSelect" asp-items="ViewBag.SectionList" class="w-full px-2 py-1.5 border rounded text-sm">
-                    <option value="">-- All Sections --</option>
-                </select>
-            </div>
-            <div>
-                <label class="block text-xs font-semibold mb-1">রোল (Roll)</label>
-                <input type="text" name="roll" value="@roll" placeholder="e.g., 1, 2, 10"
-                       class="w-full px-2 py-1.5 border rounded text-sm" />
-            </div>
-            <div>
-                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-1.5 px-4 rounded text-sm w-full">
-                    🔍 Load
-                </button>
-            </div>
+<div class="no-print">
+    <div class="bar">
+        <form asp-action="AllAdmitCards" method="get">
+            <select name="examId" asp-items="ViewBag.ExamList" aria-label="পরীক্ষা" onchange="if (this.value) this.form.submit()" required>
+                <option value="">পরীক্ষা বাছাই করুন</option>
+            </select>
+            <select name="classId" asp-items="ViewBag.ClassList" aria-label="ক্লাস" onchange="this.form.sectionId.value = ''; if (this.form.examId.value) this.form.submit()">
+                <option value="">সব ক্লাস</option>
+            </select>
+            <select name="sectionId" asp-items="ViewBag.SectionList" aria-label="সেকশন" disabled="@(!(classId > 0))" onchange="if (this.form.examId.value) this.form.submit()">
+                <option value="">সব সেকশন</option>
+            </select>
+            <input type="search" inputmode="numeric" name="roll" value="@roll" placeholder="রোল" aria-label="রোল" />
+            <button type="submit">খুঁজুন</button>
         </form>
-
-        <div class="flex justify-between items-center mt-3">
-            <div class="text-sm text-slate-600">
-                @if (!string.IsNullOrEmpty(roll))
-                {
-                    <span>রোল: <strong>@roll</strong> | </span>
-                }
-                <span>মোট: <strong>@Model.Count</strong> টি প্রবেশপত্র</span>
-                <span class="ml-2 text-xs text-indigo-600 font-semibold">(প্রতি A4 পেজে ২টি করে প্রিন্ট হবে)</span>
-            </div>
-            <div class="flex gap-2">
-                <a asp-action="AllAdmitCards" class="text-slate-500 hover:text-slate-800 text-sm underline">Reset</a>
-                @if (Model.Any())
-                {
-                    <button onclick="window.print()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-1.5 px-5 rounded text-sm shadow">
-                        🖨️ Print / Save as PDF (2 per page)
-                    </button>
-                }
-            </div>
-        </div>
+        <a class="btn" asp-action="AllAdmitCards" asp-route-examId="@examId">মুছুন</a>
+        @if (Model.Any())
+        {
+            <button type="button" class="print" onclick="window.print()">প্রিন্ট / PDF</button>
+        }
     </div>
 
-    <!-- MESSAGES -->
-    @if (!examId.HasValue)
-    {
-        <div class="bg-blue-50 border border-blue-200 text-blue-800 px-4 py-3 rounded mb-4">
-            👋 অনুগ্রহ করে <strong>Exam</strong> সিলেক্ট করে Load ক্লিক করুন।
-        </div>
-    }
-    else if (!Model.Any())
-    {
-        <div class="bg-yellow-50 border border-yellow-300 text-yellow-800 px-4 py-3 rounded mb-4">
-            ⚠️ নির্বাচিত ফিল্টারে কোনো প্রবেশপত্র পাওয়া যায়নি।
-        </div>
-    }
+    <div class="note">
+        @if (Model.Any())
+        {
+            <span>@Model.Count টি প্রবেশপত্র, @((Model.Count + 1) / 2) পৃষ্ঠা। প্রিন্টে A4 ও Scale 100% রাখুন।</span>
+        }
+        else if (examId.HasValue)
+        {
+            <span>কোনো প্রবেশপত্র নেই। আসন বণ্টন হয়েছে কি না দেখুন।</span>
+        }
+        else
+        {
+            <span>প্রবেশপত্র দেখতে একটি পরীক্ষা বাছাই করুন।</span>
+        }
+    </div>
+</div>
 
-    <!-- ADMIT CARDS (প্রতি ২টি কার্ডের পর page break) -->
+<div class="sheet">
     @for (int i = 0; i < Model.Count; i++)
     {
         var card = Model[i];
-        string breakClass = ((i + 1) % 2 == 0) ? "page-break-after" : "";
+        string pos = i % 2 == 0 ? "" : i + 1 < Model.Count ? "second page-end" : "second";
+        int half = (card.Subjects.Count + 1) / 2;
 
-        <div class="admit-wrapper @breakClass max-w-4xl mx-auto px-4 mb-4">
-            <div class="admit-box border-2 border-slate-800 p-3 bg-white">
-
-                <!-- HEADER -->
-                <div class="grid grid-cols-12 gap-1 items-start mb-1">
-                    <!-- Photo -->
-                    <div class="col-span-2">
-                        @if (!string.IsNullOrEmpty(card.StudentPhotoPath))
-                        {
-                            <img src="@card.StudentPhotoPath" alt="Student Photo"
-                                 class="w-16 h-20 object-cover border border-slate-700" />
-                        }
-                        else
-                        {
-                            <div class="w-16 h-20 border border-dashed border-slate-500 flex items-center justify-center text-[7px] text-slate-400 text-center">
-                                Student<br />Photo
-                            </div>
-                        }
-                    </div>
-
-                    <!-- Logo + Name -->
-                    <div class="col-span-8 text-center">
-                        <div class="flex items-center justify-center gap-2">
-                            <img src="~/images/logo.png" alt="Logo" class="h-10 w-10 object-contain" />
-                            <div>
-                                <h1 class="text-sm font-extrabold text-slate-900 uppercase leading-tight">
-                                    @card.MadrasahName
-                                </h1>
-                                <p class="text-[8px] text-slate-700">@card.MadrasahNameBn</p>
-                            </div>
-                        </div>
-                        <p class="text-[10px] font-bold text-slate-800 mt-0.5 uppercase">@card.ExamName (@card.ExamSession)</p>
-                        <div class="inline-block border border-slate-800 rounded-full px-3 py-0 mt-0.5 text-[9px] font-bold tracking-wider">
-                            ADMIT CARD
-                        </div>
-                    </div>
-
-                    <!-- QR -->
-                    <div class="col-span-2 flex justify-end">
-                        <div class="w-14 h-14 border border-slate-400 flex items-center justify-center text-[7px] text-slate-400 text-center">
-                            QR /<br />Verify
-                        </div>
-                    </div>
+        <div class="ac @pos">
+            <div class="ac-head">
+                <img class="logo" src="~/images/logo.png" alt="Logo" />
+                <div class="ac-title">
+                    <div class="bn">@card.MadrasahNameBn</div>
+                    <div class="en">@card.MadrasahName</div>
+                    <div class="exam">@card.ExamName (@card.ExamSession)</div>
+                    <span class="ac-tag">ADMIT CARD</span>
                 </div>
+                @if (!string.IsNullOrEmpty(card.StudentPhotoPath))
+                {
+                    <img class="photo" src="@card.StudentPhotoPath" alt="Student Photo" />
+                }
+                else
+                {
+                    <div class="photo">Photo</div>
+                }
+            </div>
 
-                <!-- INFO TABLE -->
-                <table class="w-full border-collapse border border-slate-800 text-[10px] mb-1">
-                    <tbody>
-                        <tr>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap w-[95px]">Name of Examinee</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-semibold">@card.StudentName</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap w-[60px]">Roll No.</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold text-blue-800">@card.Roll</td>
-                        </tr>
-                        <tr>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Father's Name</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@card.FatherName</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Class &amp; Section</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@card.ClassName (@card.SectionName)</td>
-                        </tr>
-                        <tr>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Mother's Name</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@card.MotherName</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Group</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@card.Group</td>
-                        </tr>
-                        <tr>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Session</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@card.ExamSession</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Shift</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@(card.Shift == "Morning" ? "সকাল (Morning)" : "বিকাল (Afternoon)")</td>
-                        </tr>
-                        <tr>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Room / Hall</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold">
-                                @card.RoomName <span class="text-[8px] font-normal">(@card.RoomType)</span>
-                            </td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Seat No.</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-extrabold text-red-700">@card.SeatNo</td>
-                        </tr>
-                        <tr>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Bench Location</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold text-blue-800">@card.BenchCode</td>
-                            <td class="border border-slate-800 px-1 py-0.5 font-bold whitespace-nowrap">Exam Date</td>
-                            <td class="border border-slate-800 px-1 py-0.5">@card.ExamDate.ToString("dd MMM yyyy")</td>
-                        </tr>
-                    </tbody>
+            <div class="keys">
+                <div><span>Roll No.</span><b>@card.Roll</b></div>
+                <div><span>Room</span><b>@card.RoomName</b></div>
+                <div><span>Seat No.</span><b>@card.SeatNo</b></div>
+                <div><span>Bench</span><b>@card.BenchCode</b></div>
+            </div>
+
+            <table>
+                <tr><th>Name</th><td colspan="3"><b>@card.StudentName</b></td></tr>
+                <tr><th>Father's Name</th><td>@card.FatherName</td><th>Class &amp; Section</th><td>@card.ClassName (@card.SectionName)</td></tr>
+                <tr><th>Mother's Name</th><td>@card.MotherName</td><th>Group</th><td>@card.Group</td></tr>
+                <tr><th>Shift</th><td>@(card.Shift == "Morning" ? "সকাল (Morning)" : "বিকাল (Afternoon)")</td><th>Exam Date</th><td>@card.ExamDate.ToString("dd MMM yyyy")</td></tr>
+            </table>
+
+            @if (card.Subjects.Any())
+            {
+                <table class="subs">
+                    <tr><th class="code">Code</th><th>Subject</th><th class="code">Code</th><th>Subject</th></tr>
+                    @for (int j = 0; j < half; j++)
+                    {
+                        var l = card.Subjects[j];
+                        var r = j + half < card.Subjects.Count ? card.Subjects[j + half] : null;
+                        <tr><td class="code">@l.SubjectCode</td><td>@l.SubjectName</td><td class="code">@r?.SubjectCode</td><td>@r?.SubjectName</td></tr>
+                    }
                 </table>
+            }
 
-                <!-- SUBJECT TABLE -->
-                <table class="w-full border-collapse border border-slate-800 text-[9px] mb-1">
-                    <thead>
-                        <tr class="bg-slate-100">
-                            <th class="border border-slate-800 px-1 py-0.5 text-left w-16">Sub. Code</th>
-                            <th class="border border-slate-800 px-1 py-0.5 text-left">Subject Name</th>
-                            <th class="border border-slate-800 px-1 py-0.5 text-left w-16">Sub. Code</th>
-                            <th class="border border-slate-800 px-1 py-0.5 text-left">Subject Name</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @{
-                            int total = card.Subjects.Count;
-                            int half = (total + 1) / 2;
-                            var leftList = card.Subjects.Take(half).ToList();
-                            var rightList = card.Subjects.Skip(half).ToList();
-                            int rows = Math.Max(leftList.Count, rightList.Count);
-                        }
-                        @for (int j = 0; j < rows; j++)
-                        {
-                            var l = j < leftList.Count ? leftList[j] : null;
-                            var r = j < rightList.Count ? rightList[j] : null;
-
-                            <tr>
-                                <td class="border border-slate-800 px-1 py-0.5 text-center">@(l?.SubjectCode ?? "")</td>
-                                <td class="border border-slate-800 px-1 py-0.5">@(l?.SubjectName ?? "")</td>
-                                <td class="border border-slate-800 px-1 py-0.5 text-center">@(r?.SubjectCode ?? "")</td>
-                                <td class="border border-slate-800 px-1 py-0.5">@(r?.SubjectName ?? "")</td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-
-                <!-- SIGNATURE -->
-                <table class="w-full border-collapse border border-slate-800 text-[9px] mb-1">
-                    <tr>                       
-                        <td class="border border-slate-800 w-1/2 h-10 text-center align-bottom pb-0.5">
-                            <div class="mt-1 font-bold">@card.ControllerName</div>
-                            <div class="font-semibold">Controller of Examinations</div>
-                        </td>
-                        <td class="border border-slate-800 w-1/2 h-10 text-center align-bottom pb-0.5">
-                            <div class="mt-4 font-semibold">Seal & Signature of Principal</div>
-                        </td>
-                    </tr>
-                </table>
-
-                <!-- INSTRUCTIONS -->
-                <div class="text-[7.5px] leading-tight text-slate-800">
-                    <div class="text-center font-bold underline mb-0.5">পরীক্ষার্থীদের জন্য নির্দেশাবলী</div>
-                    <ol class="list-decimal ml-3 space-y-0">
-                        <li>প্রবেশপত্রে কোনো ভুল-ত্রুটি থাকলে পরীক্ষা শুরুর পূর্বেই সংশোধন করে নিতে হবে।</li>
-                        <li>পরীক্ষা শুরুর ৩০ মিনিট পূর্বে হলে উপস্থিত হতে হবে।</li>
-                        <li>মোবাইল ফোন, স্মার্ট ওয়াচ বা ইলেকট্রনিক ডিভাইস বহন করা নিষেধ।</li>
-                        <li>পরীক্ষার্থীকে অবশ্যই নির্ধারিত রুম ও সিটে বসতে হবে।</li>
-                        <li>প্রবেশপত্র ছাড়া কোনো পরীক্ষার্থীকে হলে প্রবেশ করতে দেওয়া হবে না।</li>
-                    </ol>
+            <div class="bottom">
+                <div class="signs">
+                    <div>@card.ControllerName<br />Controller of Examinations</div>
+                    <div>@card.PrincipalName<br />Seal &amp; Signature of Principal</div>
+                </div>
+                <div class="rules">
+                    <b>নির্দেশাবলী:</b> ১. ভুল থাকলে পরীক্ষার আগেই সংশোধন করুন। ২. ৩০ মিনিট আগে হলে উপস্থিত হোন। ৩. মোবাইল, স্মার্ট ওয়াচ বা ইলেকট্রনিক ডিভাইস নিষেধ। ৪. নির্ধারিত রুম ও সিটে বসুন। ৫. প্রবেশপত্র ছাড়া প্রবেশ নিষেধ।
                 </div>
             </div>
         </div>
     }
 </div>
-
-@section Scripts {
-    <script>
-        document.addEventListener("DOMContentLoaded", function () {
-            const classSelect = document.getElementById('ClassSelect');
-            const sectionSelect = document.getElementById('SectionSelect');
-
-            classSelect.addEventListener('change', function () {
-                const classId = this.value;
-                sectionSelect.innerHTML = '<option value="">-- All Sections --</option>';
-
-                if (classId) {
-                    fetch('@Url.Action("GetSectionsByClass", "Students")?classId=' + classId)
-                        .then(r => r.json())
-                        .then(data => {
-                            data.forEach(item => {
-                                const opt = document.createElement('option');
-                                opt.value = item.id;
-                                opt.textContent = item.name;
-                                sectionSelect.appendChild(opt);
-                            });
-                        });
-                }
-            });
-        });
-    </script>
-}
