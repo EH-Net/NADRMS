@@ -1,7 +1,8 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Cryptography;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using NADRMS.Data;
 using NADRMS.Models;
@@ -12,15 +13,25 @@ namespace NADRMS.Controllers
     [Authorize]
     public class ResultsController : Controller
     {
+        private const string SpecialPassGrade = "-";
+        private const string DefaultNameEn = "Norshingpur Adarsha Dakhil Madrasah";
+        private const string DefaultNameBn = "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
+
         private readonly ApplicationDbContext _context;
         private readonly IResultCalculationService _resultService;
         private readonly IPdfService _pdfService;
+        private readonly IDataProtector _protector;
 
-        public ResultsController(ApplicationDbContext context, IResultCalculationService resultService, IPdfService pdfService)
+        public ResultsController(
+            ApplicationDbContext context,
+            IResultCalculationService resultService,
+            IPdfService pdfService,
+            IDataProtectionProvider protectionProvider)
         {
             _context = context;
             _resultService = resultService;
             _pdfService = pdfService;
+            _protector = protectionProvider.CreateProtector("Results.Transcript");
         }
 
         // GET: Results/Generate
@@ -100,7 +111,8 @@ namespace NADRMS.Controllers
                     }
                     else
                     {
-                        return RedirectToAction(nameof(Transcript), new { id = examResult.Id });
+                        var token = _protector.Protect(examResult.Id.ToString());
+                        return RedirectToAction(nameof(Transcript), new { id = examResult.Id, token });
                     }
                 }
             }
@@ -124,7 +136,8 @@ namespace NADRMS.Controllers
             {
                 model.SectionList = await _context.Sections
                     .Where(s => s.ClassId == model.ClassId)
-                    .Select(s => new SelectListItem { Value = s.Id.ToString(), Text = s.SectionName }).ToListAsync();
+                    .Select(s => new SelectListItem { Value = s.Id.ToString(), Text = s.SectionName })
+                    .ToListAsync();
             }
             else
             {
@@ -133,7 +146,8 @@ namespace NADRMS.Controllers
 
             model.ExamList = await _context.Exams
                 .OrderByDescending(e => e.Id)
-                .Select(e => new SelectListItem { Value = e.Id.ToString(), Text = e.ExamName }).ToListAsync();
+                .Select(e => new SelectListItem { Value = e.Id.ToString(), Text = e.ExamName })
+                .ToListAsync();
 
             var sessions = await _context.Students.Select(s => s.Session).Distinct().ToListAsync();
             model.SessionList = sessions.Select(s => new SelectListItem { Value = s, Text = s }).ToList();
@@ -143,47 +157,7 @@ namespace NADRMS.Controllers
         [AllowAnonymous]
         public async Task<JsonResult> GetSectionsByClassForSearch(int classId)
         {
-            var sections = await _context.Sections
-                .Where(s => s.ClassId == classId)
-                .Select(s => new { id = s.Id, name = s.SectionName })
-                .ToListAsync();
-            return Json(sections);
-        }
-
-        // GET: Results/Index (রেজাল্ট লিস্ট)
-        public async Task<IActionResult> Index(int? examId, int? classId, int? sectionId)
-        {
-            if (examId == null || classId == null || sectionId == null)
-            {
-                return RedirectToAction(nameof(Generate));
-            }
-
-            var resultsList = await _context.ExamResults
-                .Include(er => er.Student)
-                .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails)
-                .Where(er => er.ExamId == examId &&
-                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                .ToListAsync();
-
-            var results = resultsList
-                .OrderByDescending(er => er.IsPassed)
-                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
-                .ThenByDescending(er => er.TotalMarks)
-                .ThenByDescending(er => er.GPA)
-                .ThenBy(er =>
-                {
-                    int r = int.MaxValue;
-                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
-                    return r;
-                })
-                .ToList();
-
-            ViewBag.ExamName = await _context.Exams.Where(e => e.Id == examId).Select(e => e.ExamName).FirstOrDefaultAsync();
-            ViewBag.ClassName = await _context.Classes.Where(c => c.Id == classId).Select(c => c.ClassName).FirstOrDefaultAsync();
-            ViewBag.SectionName = await _context.Sections.Where(s => s.Id == sectionId).Select(s => s.SectionName).FirstOrDefaultAsync();
-
-            return View(results);
+            return await GetSections(classId);
         }
 
         [HttpGet]
@@ -196,80 +170,52 @@ namespace NADRMS.Controllers
             return Json(sections);
         }
 
-        // GET: Results/Transcript/5 (ExamResult Id)
+        // GET: Results/Index (রেজাল্ট লিস্ট)
+        public async Task<IActionResult> Index(int? examId, int? classId, int? sectionId)
+        {
+            if (examId == null || classId == null || sectionId == null)
+                return RedirectToAction(nameof(Generate));
+
+            var results = Rank(await SectionResults(examId.Value, classId.Value, sectionId.Value).ToListAsync());
+
+            ViewBag.ExamName = await _context.Exams.Where(e => e.Id == examId).Select(e => e.ExamName).FirstOrDefaultAsync();
+            ViewBag.ClassName = await _context.Classes.Where(c => c.Id == classId).Select(c => c.ClassName).FirstOrDefaultAsync();
+            ViewBag.SectionName = await _context.Sections.Where(s => s.Id == sectionId).Select(s => s.SectionName).FirstOrDefaultAsync();
+
+            return View(results);
+        }
+
+        // GET: Results/Transcript/5?token=...
         [AllowAnonymous]
-        public async Task<IActionResult> Transcript(int? id)
+        public async Task<IActionResult> Transcript(int? id, string? token)
         {
             if (id == null) return NotFound();
 
+            // লগইন ছাড়া দেখতে হলে সঠিক token লাগবে
+            if (User.Identity?.IsAuthenticated != true && !IsValidToken(id.Value, token))
+                return NotFound();
+
             var examResult = await _context.ExamResults
-                .Include(er => er.Student)
-                    .ThenInclude(s => s.Class)
-                .Include(er => er.Student)
-                    .ThenInclude(s => s.Section)
+                .Include(er => er.Student).ThenInclude(s => s.Class)
+                .Include(er => er.Student).ThenInclude(s => s.Section)
                 .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails)
-                    .ThenInclude(erd => erd.Subject)
+                .Include(er => er.ExamResultDetails).ThenInclude(d => d.Subject)
                 .FirstOrDefaultAsync(er => er.Id == id);
 
-            if (examResult == null) return NotFound("Result not found.");
+            if (examResult?.Student == null) return NotFound("Result not found.");
 
-            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+            var header = await GetTranscriptHeaderAsync();
 
-            var model = new TranscriptViewModel
-            {
-                MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah",
-                MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
-                PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
-                ControllerName = setting?.ControllerName ?? "Controller of Examinations",
-                StudentName = examResult.Student?.Name ?? "",
-                StudentPhotoPath = examResult.Student?.PhotoPath,
-                FatherName = string.IsNullOrWhiteSpace(examResult.Student?.FatherName) ? "N/A" : examResult.Student.FatherName,
-                MotherName = string.IsNullOrWhiteSpace(examResult.Student?.MotherName) ? "N/A" : examResult.Student.MotherName,
-                ClassName = examResult.Student?.Class?.ClassName ?? "",
-                SectionName = examResult.Student?.Section?.SectionName ?? "",
-                Roll = examResult.Student?.Roll ?? "",
-                Session = examResult.Student?.Session ?? "",
-                ExamName = examResult.Exam?.ExamName ?? "",
-                TotalMarks = examResult.TotalMarks,
-                FullMarks = examResult.FullMarks,
-                GPA = examResult.GPA,
-                FinalGrade = examResult.FinalGrade,
-                ResultStatus = examResult.IsPassed ? "PASSED" : "FAILED",
-                MeritPosition = examResult.MeritPosition,
-                FailedSubjectCount = examResult.ExamResultDetails != null
-                                     ? examResult.ExamResultDetails.Count(d => !d.IsPassed && d.Subject != null && !d.Subject.IsOptional)
-                                     : 0,
-                Rows = await BuildTranscriptRowsAsync(examResult, examResult.Student!.ClassId)
-            };
-
-            return View(model);
+            return View(await BuildTranscriptAsync(examResult, header));
         }
 
         // GET: Results/DownloadBulkTranscripts
         public async Task<IActionResult> DownloadBulkTranscripts(int examId, int classId, int sectionId)
         {
-            var resultsList = await _context.ExamResults
+            var results = Rank(await SectionResults(examId, classId, sectionId)
                 .Include(er => er.Student).ThenInclude(s => s.Class)
                 .Include(er => er.Student).ThenInclude(s => s.Section)
-                .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails).ThenInclude(erd => erd.Subject)
-                .Where(er => er.ExamId == examId &&
-                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                .ToListAsync();
-
-            var results = resultsList
-                .OrderByDescending(er => er.IsPassed)
-                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
-                .ThenByDescending(er => er.TotalMarks)
-                .ThenByDescending(er => er.GPA)
-                .ThenBy(er =>
-                {
-                    int r = int.MaxValue;
-                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
-                    return r;
-                })
-                .ToList();
+                .ToListAsync());
 
             if (!results.Any())
             {
@@ -277,37 +223,13 @@ namespace NADRMS.Controllers
                 return RedirectToAction(nameof(Index), new { examId, classId, sectionId });
             }
 
-            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+            var header = await GetTranscriptHeaderAsync();
 
             var transcripts = new List<TranscriptViewModel>();
             foreach (var er in results)
             {
-                transcripts.Add(new TranscriptViewModel
-                {
-                    MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah",
-                    MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা",
-                    PublishDateText = setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
-                    ControllerName = setting?.ControllerName ?? "Controller of Examinations",
-                    StudentName = er.Student?.Name ?? "",
-                    StudentPhotoPath = er.Student?.PhotoPath,
-                    FatherName = string.IsNullOrWhiteSpace(er.Student?.FatherName) ? "N/A" : er.Student.FatherName,
-                    MotherName = string.IsNullOrWhiteSpace(er.Student?.MotherName) ? "N/A" : er.Student.MotherName,
-                    ClassName = er.Student?.Class?.ClassName ?? "",
-                    SectionName = er.Student?.Section?.SectionName ?? "",
-                    Roll = er.Student?.Roll ?? "",
-                    Session = er.Student?.Session ?? "",
-                    ExamName = er.Exam?.ExamName ?? "",
-                    TotalMarks = er.TotalMarks,
-                    FullMarks = er.FullMarks,
-                    GPA = er.GPA,
-                    FinalGrade = er.FinalGrade,
-                    ResultStatus = er.IsPassed ? "PASSED" : "FAILED",
-                    MeritPosition = er.MeritPosition,
-                    FailedSubjectCount = er.ExamResultDetails != null
-                                         ? er.ExamResultDetails.Count(d => !d.IsPassed && d.Subject != null && !d.Subject.IsOptional)
-                                         : 0,
-                    Rows = await BuildTranscriptRowsAsync(er, er.Student!.ClassId)
-                });
+                if (er.Student == null) continue;
+                transcripts.Add(await BuildTranscriptAsync(er, header));
             }
 
             var pdfBytes = _pdfService.GenerateBulkTranscriptPdf(transcripts);
@@ -319,41 +241,26 @@ namespace NADRMS.Controllers
         public async Task<IActionResult> MeritList(int? examId, int? classId, int? sectionId)
         {
             if (examId == null || classId == null || sectionId == null)
-            {
                 return RedirectToAction(nameof(Generate));
-            }
 
-            var resultsList = await _context.ExamResults
-                .Include(er => er.Student)
-                .Include(er => er.Exam)
-                .Include(er => er.ExamResultDetails)
-                .Where(er => er.ExamId == examId &&
-                             _context.Students.Any(s => s.Id == er.StudentId && s.ClassId == classId && s.SectionId == sectionId))
-                .ToListAsync();
-
-            var results = resultsList
-                .OrderByDescending(er => er.IsPassed)
-                .ThenBy(er => er.IsPassed ? 0 : er.ExamResultDetails.Count(d => !d.IsPassed))
-                .ThenByDescending(er => er.TotalMarks)
-                .ThenByDescending(er => er.GPA)
-                .ThenBy(er =>
-                {
-                    int r = int.MaxValue;
-                    if (er.Student != null && int.TryParse(er.Student.Roll, out int parsed)) r = parsed;
-                    return r;
-                })
-                .ToList();
+            var results = Rank(await SectionResults(examId.Value, classId.Value, sectionId.Value).ToListAsync());
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
-            ViewBag.MadrasahNameEn = setting?.MadrasahNameEn ?? "Norshingpur Adarsha Dakhil Madrasah";
-            ViewBag.MadrasahNameBn = setting?.MadrasahNameBn ?? "নরসিংপুর আদর্শ দাখিল মাদ্রাসা";
+            var exam = await _context.Exams.FindAsync(examId.Value);
+
+            ViewBag.ExamId = examId;
+            ViewBag.ClassId = classId;
+            ViewBag.SectionId = sectionId;
+            ViewBag.MadrasahNameEn = setting?.MadrasahNameEn ?? DefaultNameEn;
+            ViewBag.MadrasahNameBn = setting?.MadrasahNameBn ?? DefaultNameBn;
             ViewBag.SuperintendentName = setting?.SuperintendentName ?? "Superintendent";
-            ViewBag.ExamName = await _context.Exams.Where(e => e.Id == examId).Select(e => e.ExamName).FirstOrDefaultAsync();
+            ViewBag.ExamName = exam?.ExamName;
+            ViewBag.Session = exam?.Session;
             ViewBag.ClassName = await _context.Classes.Where(c => c.Id == classId).Select(c => c.ClassName).FirstOrDefaultAsync();
             ViewBag.SectionName = await _context.Sections.Where(s => s.Id == sectionId).Select(s => s.SectionName).FirstOrDefaultAsync();
-            ViewBag.Session = await _context.Exams.Where(e => e.Id == examId).Select(e => e.Session).FirstOrDefaultAsync();
             ViewBag.TotalPassed = results.Count(r => r.IsPassed);
             ViewBag.TotalFailed = results.Count(r => !r.IsPassed);
+
             return View(results);
         }
 
@@ -361,9 +268,7 @@ namespace NADRMS.Controllers
         public async Task<IActionResult> TabulationSheet(int? examId, int? classId, int? sectionId)
         {
             if (examId == null || classId == null || sectionId == null)
-            {
                 return RedirectToAction(nameof(Generate));
-            }
 
             var exam = await _context.Exams.FindAsync(examId);
             var cls = await _context.Classes.FindAsync(classId);
@@ -388,18 +293,11 @@ namespace NADRMS.Controllers
                 .Where(s => s.ClassId == classId && s.SectionId == sectionId && s.Session == exam.Session)
                 .ToListAsync();
 
-            var students = studentsList
-                .OrderBy(s =>
-                {
-                    int r;
-                    return int.TryParse(s.Roll, out r) ? r : int.MaxValue;
-                })
-                .ToList();
-
+            var students = studentsList.OrderBy(s => RollNumber(s.Roll)).ToList();
             var studentIds = students.Select(s => s.Id).ToList();
 
             var results = await _context.ExamResults
-                .Include(er => er.ExamResultDetails)
+                .Include(er => er.ExamResultDetails).ThenInclude(d => d.Subject)
                 .Where(er => er.ExamId == examId && studentIds.Contains(er.StudentId))
                 .ToListAsync();
 
@@ -409,8 +307,8 @@ namespace NADRMS.Controllers
 
             var model = new TabulationSheetViewModel
             {
-                MadrasahNameEn = string.IsNullOrWhiteSpace(setting?.MadrasahNameEn) ? "Norsingpur Adarsha Dakhil Madrasa" : setting!.MadrasahNameEn,
-                MadrasahNameBn = string.IsNullOrWhiteSpace(setting?.MadrasahNameBn) ? "নরসিংহপুর আদর্শ দাখিল মাদ্রাসা" : setting!.MadrasahNameBn,
+                MadrasahNameEn = string.IsNullOrWhiteSpace(setting?.MadrasahNameEn) ? DefaultNameEn : setting!.MadrasahNameEn,
+                MadrasahNameBn = string.IsNullOrWhiteSpace(setting?.MadrasahNameBn) ? DefaultNameBn : setting!.MadrasahNameBn,
                 ExamName = exam.ExamName,
                 Session = exam.Session,
                 ClassName = cls.ClassName,
@@ -456,13 +354,9 @@ namespace NADRMS.Controllers
                     FullMarks = res?.FullMarks ?? model.Subjects.Sum(s => s.FullMarks),
                     GPA = res?.GPA ?? 0,
                     FinalGrade = res?.FinalGrade ?? "F",
-                    FailedSubjectCount = res?.ExamResultDetails != null
-                        ? res.ExamResultDetails.Count(d => !d.IsPassed)
-                        : 0
+                    FailedSubjectCount = res == null ? 0 : CountFails(res),
+                    HasAnyMark = studentMarks.Any()
                 };
-
-                bool hasAnyMark = studentMarks.Any();
-                row.HasAnyMark = hasAnyMark;
 
                 foreach (var subCol in model.Subjects)
                 {
@@ -528,6 +422,7 @@ namespace NADRMS.Controllers
                         case "B": model.GpaB++; break;
                         case "C": model.GpaC++; break;
                         case "D": model.GpaD++; break;
+                        case SpecialPassGrade: break; // পাস, কিন্তু কোনো GPA ঘরে গণনা হবে না
                         default: model.GpaF++; break;
                     }
                 }
@@ -540,11 +435,7 @@ namespace NADRMS.Controllers
                 .ThenBy(r => r.IsPassed ? 0 : r.FailedSubjectCount)
                 .ThenByDescending(r => r.TotalMarks)
                 .ThenByDescending(r => r.GPA)
-                .ThenBy(r =>
-                {
-                    int rn;
-                    return int.TryParse(r.Roll, out rn) ? rn : int.MaxValue;
-                })
+                .ThenBy(r => RollNumber(r.Roll))
                 .ToList();
 
             if (model.Appeared > 0)
@@ -553,10 +444,191 @@ namespace NADRMS.Controllers
             return View(model);
         }
 
+        // GET: Results/Consideration
+        public async Task<IActionResult> Consideration(int? examId, int? classId, int? sectionId)
+        {
+            if (examId == null || classId == null || sectionId == null)
+                return RedirectToAction(nameof(Generate));
+
+            var exam = await _context.Exams.FindAsync(examId);
+            var cls = await _context.Classes.FindAsync(classId);
+            var sec = await _context.Sections.FindAsync(sectionId);
+            if (exam == null || cls == null || sec == null) return NotFound();
+
+            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+            var resultsList = await SectionResults(examId.Value, classId.Value, sectionId.Value).ToListAsync();
+
+            var model = new ConsiderationViewModel
+            {
+                ExamId = examId.Value,
+                ClassId = classId.Value,
+                SectionId = sectionId.Value,
+                MadrasahNameEn = setting?.MadrasahNameEn ?? DefaultNameEn,
+                ExamName = exam.ExamName,
+                ClassName = cls.ClassName,
+                SectionName = sec.SectionName,
+                Session = exam.Session,
+                Items = resultsList
+                    .OrderByDescending(er => er.IsPassed)
+                    .ThenByDescending(er => er.TotalMarks)
+                    .ThenBy(er => RollNumber(er.Student?.Roll))
+                    .Select(er => new ConsiderationItem
+                    {
+                        ExamResultId = er.Id,
+                        Roll = er.Student?.Roll,
+                        Name = er.Student?.Name,
+                        TotalMarks = er.TotalMarks,
+                        GPA = er.GPA,
+                        FinalGrade = er.FinalGrade,
+                        IsPassed = er.IsPassed,
+                        IsSpecialConsideration = er.IsSpecialConsideration,
+                        FailCount = CountFails(er)
+                    })
+                    .ToList()
+            };
+
+            return View(model);
+        }
+
+        // POST: Results/Consideration
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Consideration(int examId, int classId, int sectionId, List<int> selectedIds)
+        {
+            if (examId == 0 || classId == 0 || sectionId == 0)
+                return RedirectToAction(nameof(Generate));
+
+            if (selectedIds.Count == 0)
+            {
+                TempData["Error"] = "কোনো শিক্ষার্থী নির্বাচন করা হয়নি।";
+                return RedirectToAction(nameof(Consideration), new { examId, classId, sectionId });
+            }
+
+            var results = await SectionResults(examId, classId, sectionId)
+                .Where(er => selectedIds.Contains(er.Id))
+                .ToListAsync();
+
+            int promoted = 0;
+            foreach (var r in results)
+            {
+                if (r.IsPassed) continue; // শুধু FAILED → PASSED
+
+                r.IsSpecialConsideration = true;
+                r.IsPassed = true;
+                r.GPA = 0;
+                r.FinalGrade = SpecialPassGrade;
+                r.ModifiedBy = User.Identity?.Name;
+                r.ModifiedAt = DateTime.Now;
+                promoted++;
+            }
+
+            await _context.SaveChangesAsync();
+
+            //await RecalculateMeritPositions(examId, classId, sectionId);
+
+            TempData["Success"] = $"{promoted} জন শিক্ষার্থীকে বিশেষ বিবেচনায় পাস দেওয়া হয়েছে।";
+            return RedirectToAction(nameof(MeritList), new { examId, classId, sectionId });
+        }
+
         // ============================================================
-        // Transcript-এর জন্য Rows তৈরি করার হেল্পার
+        // Helpers
         // ============================================================
-        private async Task<List<TranscriptRowItem>> BuildTranscriptRowsAsync(ExamResult examResult, int classId)
+        private IQueryable<ExamResult> SectionResults(int examId, int classId, int sectionId)
+        {
+            return _context.ExamResults
+                .Include(er => er.Student)
+                .Include(er => er.Exam)
+                .Include(er => er.ExamResultDetails).ThenInclude(d => d.Subject)
+                .Where(er => er.ExamId == examId &&
+                             _context.Students.Any(s => s.Id == er.StudentId
+                                                     && s.ClassId == classId
+                                                     && s.SectionId == sectionId));
+        }
+
+        // Optional বিষয় ফেল গণনায় ধরা হয় না
+        private static int CountFails(ExamResult er) =>
+            er.ExamResultDetails?.Count(d => !d.IsPassed && d.Subject != null && !d.Subject.IsOptional) ?? 0;
+
+        private static int RollNumber(string? roll) =>
+            int.TryParse(roll, out var number) ? number : int.MaxValue;
+
+        private static List<ExamResult> Rank(IEnumerable<ExamResult> results) =>
+            results
+                .OrderByDescending(er => er.IsPassed)
+                .ThenBy(er => er.IsPassed ? 0 : CountFails(er))
+                .ThenByDescending(er => er.TotalMarks)
+                .ThenByDescending(er => er.GPA)
+                .ThenBy(er => RollNumber(er.Student?.Roll))
+                .ToList();
+
+        private async Task RecalculateMeritPositions(int examId, int classId, int sectionId)
+        {
+            var ranked = Rank(await SectionResults(examId, classId, sectionId).ToListAsync());
+
+            int position = 1;
+            foreach (var er in ranked) er.MeritPosition = position++;
+
+            await _context.SaveChangesAsync();
+        }
+
+        private bool IsValidToken(int id, string? token)
+        {
+            if (string.IsNullOrEmpty(token)) return false;
+
+            try
+            {
+                return _protector.Unprotect(token) == id.ToString();
+            }
+            catch (CryptographicException)
+            {
+                return false;
+            }
+        }
+
+        private async Task<(string NameEn, string NameBn, string PublishDate, string ControllerName)> GetTranscriptHeaderAsync()
+        {
+            var setting = await _context.SystemSettings.FirstOrDefaultAsync();
+
+            return (
+                setting?.MadrasahNameEn ?? DefaultNameEn,
+                setting?.MadrasahNameBn ?? DefaultNameBn,
+                setting?.PublishDateText ?? DateTime.Now.ToString("dd MMMM yyyy"),
+                setting?.ControllerName ?? "Controller of Examinations");
+        }
+
+        private async Task<TranscriptViewModel> BuildTranscriptAsync(
+            ExamResult er,
+            (string NameEn, string NameBn, string PublishDate, string ControllerName) header)
+        {
+            var student = er.Student!;
+
+            return new TranscriptViewModel
+            {
+                MadrasahNameEn = header.NameEn,
+                MadrasahNameBn = header.NameBn,
+                PublishDateText = header.PublishDate,
+                ControllerName = header.ControllerName,
+                StudentName = student.Name ?? "",
+                StudentPhotoPath = student.PhotoPath,
+                FatherName = string.IsNullOrWhiteSpace(student.FatherName) ? "N/A" : student.FatherName,
+                MotherName = string.IsNullOrWhiteSpace(student.MotherName) ? "N/A" : student.MotherName,
+                ClassName = student.Class?.ClassName ?? "",
+                SectionName = student.Section?.SectionName ?? "",
+                Roll = student.Roll ?? "",
+                Session = student.Session ?? "",
+                ExamName = er.Exam?.ExamName ?? "",
+                TotalMarks = er.TotalMarks,
+                FullMarks = er.FullMarks,
+                GPA = er.GPA,
+                FinalGrade = er.FinalGrade,
+                ResultStatus = er.IsPassed ? "PASSED" : "FAILED",
+                MeritPosition = er.MeritPosition,
+                FailedSubjectCount = CountFails(er),
+                Rows = await BuildTranscriptRowsAsync(er)
+            };
+        }
+
+        private async Task<List<TranscriptRowItem>> BuildTranscriptRowsAsync(ExamResult examResult)
         {
             var rows = new List<TranscriptRowItem>();
 
@@ -582,102 +654,91 @@ namespace NADRMS.Controllers
             foreach (var g in groups)
             {
                 var list = g.OrderBy(x => x.Subject!.PaperNo).ToList();
-                var first = list[0];
-                var sub1 = first.Subject!;
+                var d1 = list[0];
+                var s1 = d1.Subject!;
+                var m1 = marks.FirstOrDefault(x => x.SubjectId == s1.Id);
 
-                if (list.Count == 1 || string.IsNullOrWhiteSpace(sub1.PaperGroup))
+                if (list.Count == 1)
                 {
-                    // ===== একক বিষয় =====
-                    var m = marks.FirstOrDefault(x => x.SubjectId == sub1.Id);
-
                     rows.Add(new TranscriptRowItem
                     {
                         IsTwoPaper = false,
-                        IsOptional = sub1.IsOptional,
-                        SubjectCode = sub1.SubjectCode ?? "",
-                        FullMarks = first.FullMarks,
-                        SubjectName = sub1.SubjectName,
-                        TheoryFirst = GetTheory(m, sub1),
-                        MCQFirst = GetMCQ(m, sub1),
-                        PracFirst = GetPrac(m, sub1),
-                        Total = first.ObtainedMarks,
-                        Grade = first.LetterGrade,
-                        GradePoint = first.GradePoint
-                    });
-                }
-                else
-                {
-                    // ===== দুই পত্রের গ্রুপ =====
-                    var d1 = list[0];
-                    var d2 = list[1];
-                    var s1 = d1.Subject!;
-                    var s2 = d2.Subject!;
-
-                    var m1 = marks.FirstOrDefault(x => x.SubjectId == s1.Id);
-                    var m2 = marks.FirstOrDefault(x => x.SubjectId == s2.Id);
-
-                    decimal combinedFull = d1.FullMarks + d2.FullMarks;
-                    decimal combinedObtained = d1.ObtainedMarks + d2.ObtainedMarks;
-
-                    string combinedGrade = "F";
-                    decimal combinedGP = 0;
-
-                    if (combinedFull > 0 && gradingScale != null)
-                    {
-                        decimal pct = combinedObtained / combinedFull * 100m;
-                        var gr = gradingScale.GradeRanges
-                            .FirstOrDefault(r => pct >= r.MinPercentage && pct <= r.MaxPercentage);
-                        combinedGrade = gr?.LetterGrade ?? "F";
-                        combinedGP = gr?.GradePoint ?? 0;
-                    }
-
-                    rows.Add(new TranscriptRowItem
-                    {
-                        IsTwoPaper = true,
                         IsOptional = s1.IsOptional,
-                        FirstPaperCode = s1.SubjectCode ?? "",
-                        SecondPaperCode = s2.SubjectCode ?? "",
-                        FullMarks = combinedFull,
-                        FirstPaperName = s1.SubjectName,
-                        SecondPaperName = s2.SubjectName,
+                        SubjectCode = s1.SubjectCode ?? "",
+                        FullMarks = d1.FullMarks,
+                        SubjectName = s1.SubjectName,
                         TheoryFirst = GetTheory(m1, s1),
-                        TheorySecond = GetTheory(m2, s2),
                         MCQFirst = GetMCQ(m1, s1),
-                        MCQSecond = GetMCQ(m2, s2),
                         PracFirst = GetPrac(m1, s1),
-                        PracSecond = GetPrac(m2, s2),
-                        Total = combinedObtained,
-                        Grade = combinedGrade,
-                        GradePoint = combinedGP
+                        Total = d1.ObtainedMarks,
+                        Grade = d1.LetterGrade,
+                        GradePoint = d1.GradePoint
                     });
+                    continue;
                 }
+
+                var d2 = list[1];
+                var s2 = d2.Subject!;
+                var m2 = marks.FirstOrDefault(x => x.SubjectId == s2.Id);
+
+                decimal combinedFull = d1.FullMarks + d2.FullMarks;
+                decimal combinedObtained = d1.ObtainedMarks + d2.ObtainedMarks;
+
+                string combinedGrade = "F";
+                decimal combinedGP = 0;
+
+                if (combinedFull > 0 && gradingScale != null)
+                {
+                    decimal pct = combinedObtained / combinedFull * 100m;
+
+                    // 79.5 এর মতো ভগ্নাংশ যেন দুই রেঞ্জের ফাঁকে না পড়ে
+                    var range = gradingScale.GradeRanges
+                        .OrderByDescending(r => r.MinPercentage)
+                        .FirstOrDefault(r => pct >= r.MinPercentage);
+                    combinedGrade = range?.LetterGrade ?? "F";
+                    combinedGP = range?.GradePoint ?? 0;
+                }
+
+                rows.Add(new TranscriptRowItem
+                {
+                    IsTwoPaper = true,
+                    IsOptional = s1.IsOptional,
+                    FirstPaperCode = s1.SubjectCode ?? "",
+                    SecondPaperCode = s2.SubjectCode ?? "",
+                    FullMarks = combinedFull,
+                    FirstPaperName = s1.SubjectName,
+                    SecondPaperName = s2.SubjectName,
+                    TheoryFirst = GetTheory(m1, s1),
+                    TheorySecond = GetTheory(m2, s2),
+                    MCQFirst = GetMCQ(m1, s1),
+                    MCQSecond = GetMCQ(m2, s2),
+                    PracFirst = GetPrac(m1, s1),
+                    PracSecond = GetPrac(m2, s2),
+                    Total = combinedObtained,
+                    Grade = combinedGrade,
+                    GradePoint = combinedGP
+                });
             }
 
             return rows;
         }
 
-        private string? GetTheory(Mark? m, Subject s)
+        private static string? GetTheory(Mark? m, Subject s)
         {
             if (m == null) return null;
             if (s.WrittenOnly) return m.WrittenMark?.ToString("0.##");
             return m.CQMark?.ToString("0.##");
         }
 
-        private string? GetMCQ(Mark? m, Subject s)
+        private static string? GetMCQ(Mark? m, Subject s)
         {
-            // বিষয়ে MCQ না থাকলে (MCQFullMark = 0) → "-" দেখাবে
-            if (s.MCQFullMark <= 0) return "-";
-
-            if (m == null) return "-";
+            if (s.MCQFullMark <= 0 || m == null) return "-";
             return (m.MCQMark ?? 0).ToString("0.##");
         }
 
-        private string? GetPrac(Mark? m, Subject s)
+        private static string? GetPrac(Mark? m, Subject s)
         {
-            // বিষয়ে Practical না থাকলে (PracticalFullMark = 0 বা IsPractical = false) → "-" দেখাবে
-            if (!s.IsPractical || s.PracticalFullMark <= 0) return "-";
-
-            if (m == null) return "-";
+            if (!s.IsPractical || s.PracticalFullMark <= 0 || m == null) return "-";
             return (m.PracticalMark ?? 0).ToString("0.##");
         }
     }

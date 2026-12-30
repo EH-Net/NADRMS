@@ -166,6 +166,38 @@
                 height: 100%;
                 background: #059669;
             }
+
+        .sp input[type=search] {
+            flex: 1;
+            min-width: 180px;
+            min-height: 40px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            padding: 0 12px;
+        }
+
+        .sp .badge {
+            float: right;
+            font-size: 12px;
+            font-weight: 700;
+            border-radius: 20px;
+            padding: 3px 10px;
+        }
+
+            .sp .badge.empty {
+                background: #fef3c7;
+                color: #92400e;
+            }
+
+            .sp .badge.part {
+                background: #dbeafe;
+                color: #1e40af;
+            }
+
+            .sp .badge.full {
+                background: #d1fae5;
+                color: #065f46;
+            }
 </style>
 
 <div class="sp">
@@ -219,7 +251,15 @@
                 <button type="button" class="btn on" data-shift="">সব শিফট</button>
                 <button type="button" class="btn" data-shift="Morning">সকাল</button>
                 <button type="button" class="btn" data-shift="Afternoon">বিকাল</button>
+                <select id="StatusFilter" aria-label="অবস্থা">
+                    <option value="">সব অবস্থা</option>
+                    <option value="empty">ফাঁকা রুম</option>
+                    <option value="part">আসন বাকি আছে</option>
+                    <option value="full">পূর্ণ</option>
+                </select>
+                <input type="search" id="RoomSearch" placeholder="রুম নম্বর বা ক্লাস খুঁজুন" aria-label="রুম নম্বর বা ক্লাস খুঁজুন" />
             </div>
+            <p id="NoMatch" class="muted" hidden>কোনো রুম মিলছে না।</p>
 
             <div class="grid-rooms">
                 @foreach (var room in rooms)
@@ -228,8 +268,11 @@
                     int percent = capacity > 0 ? Math.Min(100, room.AssignedSeats * 100 / capacity) : 0;
                     string names = classesOf(room);
 
-                    <div class="card" data-room="@room.Shift">
+                    string state = room.AssignedSeats == 0 ? "empty" : room.AssignedSeats >= capacity ? "full" : "part";
+
+                    <div class="card" data-room="@room.Shift" data-state="@state" data-find="@room.RoomName @names">
                         <div>
+                            <span class="badge @state">@(state == "empty" ? "ফাঁকা" : state == "full" ? "পূর্ণ" : $"{capacity - room.AssignedSeats}টি খালি")</span>
                             <h2>রুম @room.RoomName</h2>
                             <div class="muted">
                                 @(room.Shift == "Morning" ? "সকাল" : "বিকাল"),
@@ -261,11 +304,28 @@
 
 @section Scripts {
     <script>
-        document.querySelectorAll('[data-shift]').forEach(button => button.onclick = () => {
-            document.querySelectorAll('[data-shift]').forEach(b => b.classList.toggle('on', b === button));
-            document.querySelectorAll('[data-room]').forEach(card => {
-                card.style.display = !button.dataset.shift || card.dataset.room === button.dataset.shift ? '' : 'none';
+        const shiftButtons = [...document.querySelectorAll('[data-shift]')];
+        const cards = [...document.querySelectorAll('[data-room]')];
+        const statusFilter = document.getElementById('StatusFilter');
+        const search = document.getElementById('RoomSearch');
+        let shift = '';
+
+        function filterRooms() {
+            const q = search.value.trim().toLowerCase();
+            cards.forEach(card => {
+                card.style.display = (!shift || card.dataset.room === shift)
+                    && (!statusFilter.value || card.dataset.state === statusFilter.value)
+                    && card.dataset.find.toLowerCase().includes(q) ? '' : 'none';
             });
+            document.getElementById('NoMatch').hidden = cards.some(c => c.style.display !== 'none');
+        }
+
+        shiftButtons.forEach(button => button.onclick = () => {
+            shift = button.dataset.shift;
+            shiftButtons.forEach(b => b.classList.toggle('on', b === button));
+            filterRooms();
         });
+        statusFilter?.addEventListener('change', filterRooms);
+        search?.addEventListener('input', filterRooms);
     </script>
 }

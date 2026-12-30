@@ -16,7 +16,7 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261229085154_AddSplitGenderBySide";
+    public override string LastMigrationId => "20261230055730_AddSpecialConsiderationToExamResult";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -125,8 +125,17 @@ partial class ApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsPassed")
                     .HasColumnType("bit");
 
+                b.Property<bool>("IsSpecialConsideration")
+                    .HasColumnType("bit");
+
                 b.Property<int>("MeritPosition")
                     .HasColumnType("int");
+
+                b.Property<DateTime?>("ModifiedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("ModifiedBy")
+                    .HasColumnType("nvarchar(max)");
 
                 b.Property<decimal>("Percentage")
                     .HasColumnType("decimal(5,2)");

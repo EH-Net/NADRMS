@@ -29,7 +29,12 @@
 <div class="max-w-4xl mx-auto px-4 py-6 text-slate-800">
 
     <h1 class="text-xl font-bold mb-1">রুম সেটআপ ও আসন বণ্টন</h1>
-    <p class="text-sm text-slate-500 mb-4">পরীক্ষা বাছুন, রুম যোগ করুন, তারপর আসন বণ্টন করুন।</p>
+    <ol class="grid grid-cols-3 gap-2 my-4 text-center text-sm">
+        @foreach (var step in new[] { (Text: "১. পরীক্ষা", Done: examId > 0), (Text: "২. রুম তৈরি", Done: rooms.Any()), (Text: "৩. আসন বণ্টন", Done: Model.Any()) })
+        {
+            <li class="rounded-lg border py-2 @(step.Done ? "bg-emerald-700 text-white border-emerald-700" : "bg-white text-slate-500")">@(step.Done ? "✓ " : "")@step.Text</li>
+        }
+    </ol>
 
     <div class="@card">
         <form asp-action="RoomFlow" method="get">
@@ -90,6 +95,22 @@
                     <span class="text-sm font-semibold">বেঞ্চ সাজান</span>
                     <span class="text-sm text-slate-500">মোট আসন: <strong id="CapTotal">10</strong></span>
                 </div>
+                <div class="flex flex-wrap items-end gap-2 mt-2 bg-emerald-50 rounded-lg p-3 text-sm">
+                    <label>
+                        প্রতি পাশে বেঞ্চ
+                        <input type="number" id="QuickCount" min="1" max="30" value="7" class="block w-24 border rounded-lg px-2 py-2" />
+                    </label>
+                    <label>
+                        প্রতি বেঞ্চে জন
+                        <select id="QuickCap" class="block w-24 border rounded-lg px-2 py-2 bg-white">
+                            <option>1</option>
+                            <option>2</option>
+                            <option selected>3</option>
+                            <option>4</option>
+                        </select>
+                    </label>
+                    <button type="button" id="QuickApply" class="bg-white border border-emerald-700 text-emerald-800 font-semibold rounded-lg px-4 py-2">সব বেঞ্চ সাজান</button>
+                </div>
                 <div class="grid grid-cols-2 gap-3 mt-2">
                     @foreach (var side in new[] { "L", "R" })
                     {
@@ -122,6 +143,41 @@
             </div>
         }
 
+        @if (rooms.Any())
+        {
+            <details class="@card">
+                <summary class="cursor-pointer font-bold">⚡ সব রুমে একবারে আসন বণ্টন</summary>
+                <form asp-action="AssignAllRooms" method="post" id="AllForm" class="mt-3 space-y-3 js-busy">
+                    <input type="hidden" name="examId" value="@examId" />
+                    <select name="shift" class="@field" aria-label="শিফট">
+                        <option value="Morning" selected="@(selectedRoom?.Shift != "Afternoon")">সকাল শিফটের সব রুম</option>
+                        <option value="Afternoon" selected="@(selectedRoom?.Shift == "Afternoon")">বিকাল শিফটের সব রুম</option>
+                    </select>
+                    <div class="flex flex-wrap gap-4">
+                        @foreach (var c in classes)
+                        {
+                            <label class="flex items-center gap-1.5 text-sm"><input type="checkbox" name="classIds" value="@c.Id" class="h-4 w-4" /> @c.ClassName</label>
+                        }
+                    </div>
+                    <p class="text-xs text-slate-500">ঐচ্ছিক: আসন অনুযায়ী ক্লাস দিলে উপরের টিক কাজ করবে না।</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        @for (int p = 1; p <= 4; p++)
+                        {
+                            <select name="pos@(p)ClassId" class="@field js-pos" aria-label="আসন @p">
+                                <option value="">আসন @p</option>
+                                @foreach (var c in classes)
+                                {
+                                    <option value="@c.Id">আসন @p: @c.ClassName</option>
+                                }
+                            </select>
+                        }
+                    </div>
+                    <p class="js-error hidden text-sm text-red-700" role="alert">অন্তত একটি ক্লাস বাছাই করুন।</p>
+                    <button type="submit" class="@primary">সব রুমে বণ্টন করুন</button>
+                </form>
+            </details>
+        }
+
         @if (selectedRoom != null)
         {
             <form asp-action="AssignRoomFlow" method="post" id="AssignForm" class="@card js-busy" data-assigned="@Model.Count">
@@ -152,6 +208,7 @@
                     <details class="mt-4 border-t pt-3" open="@posMap.Any()">
                         <summary class="cursor-pointer text-sm font-semibold">বেঞ্চের কোন আসনে কোন ক্লাস (ঐচ্ছিক)</summary>
                         <p class="text-xs text-slate-500 my-2">এখানে কিছু বাছলে উপরের ক্লাস বাছাই কাজ করবে না। খালি রাখলে ক্লাস ও রোল অনুযায়ী বসবে।</p>
+                        <button type="button" id="FillPositions" class="mb-2 text-sm border border-emerald-700 text-emerald-800 rounded-lg px-3 py-2">টিক দেওয়া ক্লাস ক্রমানুসারে আসনে বসান</button>
                         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
                             @for (int p = 1; p <= 4; p++)
                             {
@@ -286,7 +343,7 @@
             }
 
             const form = document.getElementById('AssignForm');
-            const checks = [...document.querySelectorAll('input[name="classIds"]')];
+            const checks = form ? [...form.querySelectorAll('input[name="classIds"]')] : [];
             const selectAll = document.getElementById('SelectAll');
             if (selectAll) selectAll.onclick = () => {
                 const on = !checks.every(c => c.checked);
@@ -298,6 +355,28 @@
                 document.getElementById('AssignError').classList.toggle('hidden', ok);
                 if (!ok || (Number(form.dataset.assigned) > 0 && !confirm('আগের আসন বিন্যাস বদলে যাবে। চালিয়ে যাবেন?'))) e.preventDefault();
             });
+
+            const allForm = document.getElementById('AllForm');
+            if (allForm) allForm.addEventListener('submit', e => {
+                const ok = !!allForm.querySelector('input[name="classIds"]:checked') || [...allForm.querySelectorAll('.js-pos')].some(x => x.value);
+                allForm.querySelector('.js-error').classList.toggle('hidden', ok);
+                if (!ok || !confirm('এই শিফটের সব রুমের আগের আসন বদলে যাবে। চালিয়ে যাবেন?')) e.preventDefault();
+            });
+
+            const quick = document.getElementById('QuickApply');
+            if (quick) quick.onclick = () => {
+                const count = Math.min(30, Math.max(1, Number(document.getElementById('QuickCount').value) || 1));
+                const cap = Number(document.getElementById('QuickCap').value);
+                benches.L = Array(count).fill(cap);
+                benches.R = Array(count).fill(cap);
+                renderBenches();
+            };
+
+            const fill = document.getElementById('FillPositions');
+            if (fill) fill.onclick = () => {
+                const ids = checks.filter(c => c.checked).map(c => c.value);
+                form.querySelectorAll('.js-pos').forEach((select, i) => select.value = ids[i] || '');
+            };
 
             // দুইবার ক্লিক ঠেকানো
             document.querySelectorAll('.js-busy').forEach(f => f.addEventListener('submit', e => {

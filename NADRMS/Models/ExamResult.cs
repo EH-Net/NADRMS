@@ -36,6 +36,9 @@ namespace NADRMS.Models
 
 
         public int MeritPosition { get; set; } // For section-wise merit
+        public bool IsSpecialConsideration { get; set; } = false;
+        public string? ModifiedBy { get; set; }
+        public DateTime? ModifiedAt { get; set; }
 
         // Navigation Properties
         public ICollection<ExamResultDetail> ExamResultDetails { get; set; } = new List<ExamResultDetail>();
