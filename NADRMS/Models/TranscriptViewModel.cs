@@ -23,6 +23,7 @@ namespace NADRMS.Models
         public decimal GPA { get; set; }
         public string FinalGrade { get; set; } = string.Empty;
         public string ResultStatus { get; set; } = string.Empty;
+        public bool IsSpecialConsideration { get; set; }
         public int FailedSubjectCount { get; set; }
         public int MeritPosition { get; set; }
         public string Comments { get; set; } = string.Empty;

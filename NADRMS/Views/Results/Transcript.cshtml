@@ -58,8 +58,12 @@
             <p><span class="font-bold">Merit Position:</span> @(Model.MeritPosition > 0 ? Model.MeritPosition.ToString() : "N/A")</p>
             <p>
                 <span class="font-bold">Result Status:</span>
-                <span class="font-bold @(Model.ResultStatus == "PASSED" ? "text-green-700" : "text-red-700")">
-                    @if (Model.ResultStatus == "PASSED")
+                <span class="font-bold @(Model.IsSpecialConsideration ? "text-blue-700" : Model.ResultStatus == "PASSED" ? "text-green-700" : "text-red-700")">
+                    @if (Model.IsSpecialConsideration)
+                    {
+                        <span>PASSED [Special Consideration]</span>
+                    }
+                    else if (Model.ResultStatus == "PASSED")
                     {
                         <span>PASSED</span>
                     }
@@ -68,8 +72,11 @@
                         <span>FAILED [@Model.FailedSubjectCount]</span>
                     }
                 </span>
-                <!-- GPA যোগ করা হলো এখানে -->
-                <span class="font-bold text-blue-700 ml-2">[GPA : @Model.GPA.ToString("0.00")]</span>
+
+                @if (!Model.IsSpecialConsideration)
+                {
+                    <span class="font-bold text-blue-700 ml-2">[GPA : @Model.GPA.ToString("0.00")]</span>
+                }
             </p>
         </div>
     </div>

@@ -243,6 +243,7 @@ namespace NADRMS.Controllers
             if (examId == null || classId == null || sectionId == null)
                 return RedirectToAction(nameof(Generate));
 
+
             var results = Rank(await SectionResults(examId.Value, classId.Value, sectionId.Value).ToListAsync());
 
             var setting = await _context.SystemSettings.FirstOrDefaultAsync();
@@ -524,7 +525,7 @@ namespace NADRMS.Controllers
 
             await _context.SaveChangesAsync();
 
-            //await RecalculateMeritPositions(examId, classId, sectionId);
+            await RecalculateMeritPositions(examId, classId, sectionId);
 
             TempData["Success"] = $"{promoted} জন শিক্ষার্থীকে বিশেষ বিবেচনায় পাস দেওয়া হয়েছে।";
             return RedirectToAction(nameof(MeritList), new { examId, classId, sectionId });
@@ -548,25 +549,42 @@ namespace NADRMS.Controllers
         // Optional বিষয় ফেল গণনায় ধরা হয় না
         private static int CountFails(ExamResult er) =>
             er.ExamResultDetails?.Count(d => !d.IsPassed && d.Subject != null && !d.Subject.IsOptional) ?? 0;
-
+        
         private static int RollNumber(string? roll) =>
             int.TryParse(roll, out var number) ? number : int.MaxValue;
 
         private static List<ExamResult> Rank(IEnumerable<ExamResult> results) =>
             results
-                .OrderByDescending(er => er.IsPassed)
-                .ThenBy(er => er.IsPassed ? 0 : CountFails(er))
+                .OrderBy(er => GetRankTier(er))
+                .ThenBy(er => GetRankTier(er) == 2 ? CountFails(er) : 0)
                 .ThenByDescending(er => er.TotalMarks)
                 .ThenByDescending(er => er.GPA)
                 .ThenBy(er => RollNumber(er.Student?.Roll))
                 .ToList();
-
+        private static int GetRankTier(ExamResult er)
+        {          
+            if (er.IsPassed && !er.IsSpecialConsideration) return 0;
+           
+            if (er.IsSpecialConsideration) return 1;
+          
+            return 2;
+        }
         private async Task RecalculateMeritPositions(int examId, int classId, int sectionId)
-        {
+        { 
             var ranked = Rank(await SectionResults(examId, classId, sectionId).ToListAsync());
 
             int position = 1;
-            foreach (var er in ranked) er.MeritPosition = position++;
+            foreach (var er in ranked)
+            {
+                if (er.IsPassed)
+                {
+                    er.MeritPosition = position++;
+                }
+                else
+                {
+                    er.MeritPosition = 0;
+                }
+            }
 
             await _context.SaveChangesAsync();
         }
@@ -622,6 +640,7 @@ namespace NADRMS.Controllers
                 GPA = er.GPA,
                 FinalGrade = er.FinalGrade,
                 ResultStatus = er.IsPassed ? "PASSED" : "FAILED",
+                IsSpecialConsideration = er.IsSpecialConsideration,
                 MeritPosition = er.MeritPosition,
                 FailedSubjectCount = CountFails(er),
                 Rows = await BuildTranscriptRowsAsync(er)
